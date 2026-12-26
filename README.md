@@ -1,62 +1,66 @@
 # Séance
 
-Lecteur vidéo pour tablette Android et Android TV : IPTV d'un côté, streaming par addons de l'autre, dans une interface à affiches utilisable au doigt comme à la télécommande.
+[Français](README.fr.md)
 
-**Séance ne fournit aucun contenu, aucune liste et aucun addon.** Chacun y utilise ses propres sources et doit avoir le droit de les regarder.
+A video player for Android tablets and Android TV: IPTV on one side, add-on streaming on the other, in a poster-based interface that works by touch or with a remote.
 
-![Section Streaming](docs/captures/accueil-streaming.jpg)
+**Séance provides no content, no playlists and no add-ons.** You use your own sources and must have the right to watch them.
 
-| Fiche | Grille |
+*The app's interface is currently in French only.*
+
+![Streaming section](docs/captures/accueil-streaming.jpg)
+
+| Details | Grid |
 |---|---|
-| ![Fiche](docs/captures/fiche.jpg) | ![Grille](docs/captures/grille.jpg) |
+| ![Details](docs/captures/fiche.jpg) | ![Grid](docs/captures/grille.jpg) |
 
-*Titres et affiches fictifs, issus du serveur d'essai du projet.*
+*Fictional titles and posters from the project's test server.*
 
-## Fonctions
+## Features
 
-- **IPTV** : connexion Xtream Codes ou lien M3U ; chaînes en direct, guide des programmes, films et séries.
-- **Streaming** : section séparée, alimentée par des addons au format Stremio. Séance lit les liens directs (HTTP, HLS). Elle ne lit pas les torrents.
-- **Confort** : reprise de lecture, liste personnelle, recherche, choix de l'audio et des sous-titres, épisode suivant, bouton « Passer l'intro », pays et catégories à masquer.
-- **Synchronisation facultative** entre appareils par Google Drive.
+- **IPTV**: Xtream Codes login or M3U link; live channels, programme guide, movies and series.
+- **Streaming**: a separate section powered by Stremio-format add-ons. Séance plays direct links (HTTP, HLS). It does not play torrents.
+- **Viewing**: resume playback, personal list, search, audio and subtitle selection, next episode, a skip intro button, and countries and categories you can hide.
+- **Optional sync** between devices through Google Drive.
 
-## Installer
+## Install
 
-Android 8 ou plus récent.
+Android 8 or later.
 
-- **Avec F-Droid** (mises à jour proposées automatiquement) : ajoute ce dépôt dans F-Droid, « Paramètres », « Dépôts » :
+- **With F-Droid** (offers updates automatically): in F-Droid, open Settings, then Repositories, and add:
   `https://zbenali.github.io/seance/fdroid/repo?fingerprint=9A15E0437E1156695D478CC96E68B553828CAB6632FB873A2C129A531F002107`
-- **À la main** : télécharge l'APK de la [dernière version](https://github.com/zbenali/seance/releases/latest).
+- **Manually**: download the APK from the [latest release](https://github.com/zbenali/seance/releases/latest).
 
-Ne télécharge Séance que depuis cette page. Empreinte SHA-256 du certificat de l'app :
+Only download Séance from this page. SHA-256 fingerprint of the app certificate:
 
 ```
 365b0f9e8a1b9f9d94faa276362a523d1deb2a0836c587e73ff863d6f4b052a4
 ```
 
-## Confidentialité
+## Privacy
 
-- Pas de publicité ni de mesure d'audience.
-- Les identifiants IPTV sont chiffrés, restent sur l'appareil et ne sont envoyés qu'à ton fournisseur.
-- La synchronisation est désactivée tant que tu n'associes pas un compte Google. Elle utilise un seul fichier, `seance-synchro.json`, dans ton Drive. Séance n'a accès à aucun autre fichier.
-- Les liens d'addons sont dans ce fichier. S'ils contiennent une clé personnelle, elle y est aussi.
-- L'association passe par les services Google de l'appareil. S'ils refusent, comme sur certaines TV, Séance affiche un QR code qui mène à la page Google. Ne valide un code que s'il s'affiche dans Séance, sur ton propre appareil.
+- No ads and no analytics.
+- IPTV credentials are encrypted, stay on the device and are only sent to your provider.
+- Sync is off until you link a Google account. It uses a single file, `seance-synchro.json`, in your Drive. Séance cannot access any other file.
+- Add-on links are stored in that file. If they contain a personal key, the key is there too.
+- Linking uses the device's Google services. If they refuse, as on some TVs, Séance shows a QR code that opens Google's page. Only approve a code that is displayed in Séance, on your own device.
 
-Détails : [règles de confidentialité](https://zbenali.github.io/seance/confidentialite.html).
+Details: [privacy policy](https://zbenali.github.io/seance/confidentialite.html).
 
-## Compiler
+## Build
 
-Il faut un JDK 17 et le SDK Android 35.
+You need JDK 17 and Android SDK 35.
 
 ```
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-La synchronisation demande ta propre déclaration chez Google : voir [docs/synchro-google.md](docs/synchro-google.md). Sans elle, le reste de l'app fonctionne.
+Sync requires your own registration with Google: see [docs/google-sync.md](docs/google-sync.md). Without it, the rest of the app works.
 
-`node fake-server/server.js` lance un serveur d'essai avec un catalogue fictif.
+`node fake-server/server.js` starts a test server with a fictional catalogue.
 
-## Licence
+## License
 
-[GPL-3.0-or-later](LICENSE). Tu peux utiliser, modifier et redistribuer Séance ; si tu diffuses une version modifiée, tu dois publier son code sous la même licence.
+[GPL-3.0-or-later](LICENSE). You may use, modify and redistribute Séance; if you distribute a modified version, you must publish its source code under the same license.
 
-Séance n'est affiliée ni à Stremio, ni à Google, ni à un fournisseur IPTV.
+Séance is not affiliated with Stremio, Google or any IPTV provider.

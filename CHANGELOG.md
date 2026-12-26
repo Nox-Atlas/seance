@@ -1,23 +1,25 @@
 # Changelog
 
-## 0.3.0 (26/12/2026)
-- L'association passe par les services Google de l'appareil : on choisit son compte, sans code à recopier.
-- Si ces services refusent, comme sur certaines TV, Séance affiche un QR code à scanner au téléphone, avec le code à côté.
-- Les appareils déjà associés le restent.
+[Français](CHANGELOG.fr.md)
 
-## 0.2.2 (26/12/2026)
-- Corrigé : sur TV, l'accueil pouvait s'ouvrir trop bas et cacher « Reprendre » et « Ma liste ».
+## 0.3.0 (2026-12-26)
+- Linking now uses the device's Google services: you pick your account, with no code to copy.
+- If those services refuse, as on some TVs, Séance shows a QR code to scan with your phone, with the code next to it.
+- Devices that are already linked stay linked.
 
-## 0.2.1 (26/12/2026)
-- Nouvelle clé de signature. Les versions 0.2.0 et antérieures doivent être désinstallées avant d'installer celle-ci.
-- Un addon de torrents ou sans catalogue est maintenant signalé clairement.
-- Corrigé : sélection invisible sur les boutons blancs, et sélection perdue quand une affiche disparaît.
+## 0.2.2 (2026-12-26)
+- Fixed: on TV, the home screen could open too far down and hide the resume row and personal list.
 
-## 0.2.0 (26/12/2026)
-- Nouvelle section Streaming, alimentée par des addons au format Stremio.
-- Synchronisation facultative entre appareils par Google Drive : addons, listes, reprises, catégories masquées et intros.
+## 0.2.1 (2026-12-26)
+- New signing key. Versions 0.2.0 and earlier must be uninstalled before installing this one.
+- Torrent add-ons and add-ons without a catalogue are now clearly flagged.
+- Fixed: invisible selection on white buttons, and selection lost when a poster disappears.
 
-## 0.1.0 (26/12/2026)
-- Première version : direct, guide des programmes, films et séries par Xtream Codes ou M3U.
-- Reprise de lecture, liste personnelle, recherche, audio et sous-titres, épisode suivant.
-- Bouton « Passer l'intro », retenu pour chaque saison.
+## 0.2.0 (2026-12-26)
+- New Streaming section, powered by Stremio-format add-ons.
+- Optional sync between devices through Google Drive: add-ons, lists, playback positions, hidden categories and intros.
+
+## 0.1.0 (2026-12-26)
+- First version: live TV, programme guide, movies and series through Xtream Codes or M3U.
+- Resume playback, personal list, search, audio and subtitles, next episode.
+- Skip intro button, remembered for each season.

@@ -1,0 +1,2 @@
+Linking through the device's Google services, with no code to copy.
+If those services refuse, as on some TVs, a QR code to scan is shown.

@@ -1,0 +1,3 @@
+New signing key.
+Torrent add-ons and add-ons without a catalogue are clearly flagged.
+Remote control selection fixes.

@@ -1,0 +1,1 @@
+Fixed: on TV, the home screen could open too far down and hide the resume row and personal list.
