@@ -1,0 +1,127 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+package com.seance.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private class Group(val name: String, val cats: List<FilterCat>)
+private class FilterData {
+    var groups by mutableStateOf<List<Group>>(emptyList())
+    var hidden by mutableStateOf<Set<Pair<Int, String>>>(emptySet())
+    var sel by mutableIntStateOf(0)
+    var dirty = false
+}
+
+/** Choix des pays et catégories visibles dans toute l'application. */
+@Composable
+fun FilterScreen() {
+    val nav = LocalNav.current
+    val tv = LocalTv.current
+    val entry = LocalEntry.current
+    val d = kept("filter") { FilterData() }
+    LaunchedEffect(Unit) {
+        val all = Repo.io { allCats() }
+        d.hidden = all.filter { it.hidden }.map { it.kind to it.cat.id }.toSet()
+        val c = java.text.Collator.getInstance(java.util.Locale.FRANCE)
+        d.groups = all.groupBy { Parse.group(it.cat.name) }.map { (g, l) -> g to Group(Parse.groupName(g), l) }
+            .sortedWith { a, b -> if (a.first.isEmpty() != b.first.isEmpty()) (if (a.first.isEmpty()) 1 else -1) else c.compare(a.second.name, b.second.name) }.map { it.second }
+        if (d.groups.isNotEmpty()) entry.default("f:0")
+    }
+    DisposableEffect(Unit) { onDispose { if (d.dirty) { d.dirty = false; Repo.filterDone() } } }
+    fun set(l: List<FilterCat>, hide: Boolean) {
+        val k = l.map { it.kind to it.cat.id }
+        d.hidden = if (hide) d.hidden + k else d.hidden - k.toSet()
+        d.dirty = true
+        Repo.hide(k, hide)
+    }
+    fun shown(g: Group) = g.cats.count { (it.kind to it.cat.id) !in d.hidden }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = side()).padding(top = if (tv) 24.dp else 16.dp), Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!tv) RoundBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") { nav.pop() }
+            Column(Modifier.weight(1f)) {
+                T("Pays et catégories", if (tv) 22.sp else 26.sp, weight = FontWeight.ExtraBold, lines = 1)
+                T("Ce qui est décoché disparaît partout, sauf de tes favoris et de tes chaînes récentes.", if (tv) 12.sp else 15.sp, Sub, lines = 2)
+            }
+            Btn("Tout cocher", key = "all") { set(d.groups.flatMap { it.cats }, false) }
+            Btn("Tout décocher", key = "none") { set(d.groups.flatMap { it.cats }, true) }
+        }
+        val g = d.groups.getOrNull(d.sel)
+        Row(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp)) {
+            LazyColumn(
+                Modifier.width(if (tv) 300.dp else 330.dp).fillMaxHeight().onPreviewKeyEvent { k ->
+                    if (!tv || k.key != Key.DirectionRight || g == null) false
+                    else { if (k.type == KeyEventType.KeyDown) entry.pending = g.cats.first().key(); true }
+                },
+                rememberLazyListState(), PaddingValues(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(d.groups.size) { k ->
+                    val x = d.groups[k]
+                    val n = shown(x)
+                    Line(x.name, if (n == x.cats.size || n == 0) "${x.cats.size}" else "$n sur ${x.cats.size}", if (n == 0) 0 else if (n == x.cats.size) 2 else 1, "f:$k", k == d.sel, { d.sel = k }, { set(x.cats, n > 0) })
+                }
+            }
+            if (g != null) key(d.sel) {
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxHeight().onPreviewKeyEvent { k ->
+                        if (!tv || k.key != Key.DirectionLeft) false else { if (k.type == KeyEventType.KeyDown) entry.pending = "f:${d.sel}"; true }
+                    },
+                    rememberLazyListState(), PaddingValues(top = 6.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for ((kind, title) in listOf(LIVE to "Direct", MOVIE to "Films", SERIES to "Séries")) {
+                        val l = g.cats.filter { it.kind == kind }
+                        if (l.isEmpty()) continue
+                        item { T(title, if (tv) 13.sp else 16.sp, Sub, FontWeight.Bold, 1, Modifier.padding(start = 10.dp, top = 8.dp, bottom = 2.dp)) }
+                        items(l, { it.key() }) { c ->
+                            val on = (c.kind to c.cat.id) !in d.hidden
+                            Line(c.cat.name, "", if (on) 2 else 0, c.key(), false, null) { set(listOf(c), on) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun FilterCat.key() = "k:$kind:${cat.id}"
+
+/** Ligne à cocher. Avec [select], le doigt sur la ligne la sélectionne et la case seule coche ; à la télécommande, OK coche. */
+@Composable
+private fun Line(text: String, info: String, state: Int, key: String, on: Boolean, select: (() -> Unit)?, toggle: () -> Unit) {
+    val tv = LocalTv.current
+    Row(
+        Modifier.fillMaxWidth().height(if (tv) 38.dp else 52.dp).press(key, 8.dp, 1.01f, if (tv) select else null) { if (tv || select == null) toggle() else select() }
+            .background(if (on) Surf else Color.Transparent).padding(horizontal = 10.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        val s = if (tv) 20.dp else 26.dp
+        val shape = RoundedCornerShape(5.dp)
+        val box: @Composable () -> Unit = {
+            Box(Modifier.size(s).clip(shape).background(if (state > 0) Accent else Color.Transparent).border(2.dp, if (state > 0) Accent else Sub, shape), Alignment.Center) {
+                if (state == 2) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(s * .8f))
+                if (state == 1) Box(Modifier.size(s * .5f, 3.dp).background(Color.White))
+            }
+        }
+        if (!tv && select != null) Box(Modifier.size(44.dp).press(null, 22.dp, 1f, onClick = toggle), Alignment.Center) { box() } else box()
+        T(text, if (tv) 14.sp else 17.sp, if (state == 0) Sub else Color.White, FontWeight.SemiBold, 1, Modifier.weight(1f))
+        if (info.isNotEmpty()) T(info, if (tv) 12.sp else 14.sp, Sub, lines = 1)
+    }
+}

@@ -1,0 +1,403 @@
+package com.seance.app
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import android.util.LruCache
+import android.util.Xml
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+class UserError(message: String) : IOException(message)
+
+/** Identifiants chiffrés par une clé qui ne quitte pas l'appareil. */
+private class Vault(c: Context) {
+    private val prefs = c.getSharedPreferences("vault", Context.MODE_PRIVATE)
+    private fun key(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey("seance", null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+            init(KeyGenParameterSpec.Builder("seance", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+            generateKey()
+        }
+    }
+    fun get(k: String): String? = runCatching {
+        val b = Base64.decode(prefs.getString(k, null) ?: return null, Base64.NO_WRAP)
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, b, 0, 12)) }
+        String(c.doFinal(b, 12, b.size - 12))
+    }.getOrNull()
+    fun put(k: String, v: String?) {
+        if (v == null) { prefs.edit().remove(k).apply(); return }
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        prefs.edit().putString(k, Base64.encodeToString(c.iv + c.doFinal(v.toByteArray()), Base64.NO_WRAP)).apply()
+    }
+    fun load(): Account? = runCatching {
+        val o = JSONObject(get("a") ?: return null)
+        Account(o.getString("s"), o.getString("u"), o.getString("p"), o.getString("m"))
+    }.getOrNull()
+    fun save(a: Account?) {
+        if (a == null) { prefs.edit().clear().apply(); return }
+        val o = JSONObject().put("s", a.server).put("u", a.user).put("p", a.pass).put("m", a.m3u)
+        put("a", o.toString())
+    }
+}
+
+object Repo {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+    val account = MutableStateFlow<Account?>(null)
+    /** Change quand le catalogue change. */
+    val rev = MutableStateFlow(0)
+    /** Change quand les favoris ou la reprise changent. */
+    val userRev = MutableStateFlow(0)
+    val syncing = MutableStateFlow<String?>(null)
+    val syncError = MutableStateFlow<String?>(null)
+
+    private lateinit var app: Context
+    private lateinit var db: Db
+    private lateinit var vault: Vault
+    private val prefs by lazy { app.getSharedPreferences("state", Context.MODE_PRIVATE) }
+    private val syncLock = Mutex()
+    private var job: Job? = null
+    private val infos = LruCache<String, Info>(120)
+    private val epgs = LruCache<String, Pair<Long, List<Prog>>>(600)
+    private val epgGate = Semaphore(2)
+
+    fun init(c: Context) {
+        app = c; db = Db(c, Cloud::changed); vault = Vault(c)
+        account.value = vault.load()
+        Cloud.init()
+    }
+
+    fun secret(k: String): String? = vault.get(k)
+    fun secret(k: String, v: String?) = vault.put(k, v)
+    /** Prévient les écrans que listes ou reprises ont changé. */
+    fun touch() = userRev.update { it + 1 }
+    fun catalogChanged() = rev.update { it + 1 }
+
+    fun res(): android.content.res.Resources = app.resources
+    fun context(): android.content.Context = app
+
+    suspend fun <T> io(f: Db.() -> T): T = withContext(Dispatchers.IO) { db.f() }
+
+    // --- Réseau
+
+    private fun fail(code: Int): Nothing = throw UserError(
+        when (code) {
+            401, 403 -> "Le serveur refuse l'accès ($code). Vérifie l'identifiant, le mot de passe et la date de fin d'abonnement."
+            404 -> "Adresse introuvable sur ce serveur (404)."
+            else -> "Le serveur répond avec une erreur ($code)."
+        }
+    )
+    fun friendly(e: Throwable): String = when (e) {
+        is UserError -> e.message!!
+        is java.net.UnknownHostException -> "Serveur introuvable. Vérifie l'adresse et la connexion Internet."
+        is java.net.SocketTimeoutException -> "Le serveur met trop de temps à répondre."
+        is java.net.ConnectException -> "Connexion refusée par le serveur. Vérifie l'adresse et le port."
+        is javax.net.ssl.SSLException -> "Connexion sécurisée impossible. Essaie l'adresse en http://"
+        is org.json.JSONException, is com.google.gson.stream.MalformedJsonException, is IllegalStateException -> "Le serveur a répondu, mais pas avec un catalogue Xtream Codes."
+        else -> "Connexion impossible (${e.javaClass.simpleName})."
+    }
+
+    private fun text(url: String): String {
+        val req = runCatching { Request.Builder().url(url).build() }.getOrElse { throw UserError("Adresse invalide.") }
+        http.newCall(req).execute().use { r -> if (!r.isSuccessful) fail(r.code); return r.body!!.string() }
+    }
+
+    private fun <T> file(url: String, f: (File) -> T): T {
+        val t = File.createTempFile("catalogue", null, app.cacheDir)
+        try {
+            val req = runCatching { Request.Builder().url(url).build() }.getOrElse { throw UserError("Adresse invalide.") }
+            http.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) fail(r.code)
+                t.outputStream().use { o -> r.body!!.byteStream().copyTo(o, 1 shl 16) }
+            }
+            return f(t)
+        } finally { t.delete() }
+    }
+
+    private fun Account.api(action: String? = null, vararg q: Pair<String, String>): String {
+        val b = (server.toHttpUrlOrNull() ?: throw UserError("Adresse du serveur invalide.")).newBuilder()
+            .addPathSegment("player_api.php").addQueryParameter("username", user).addQueryParameter("password", pass)
+        if (action != null) b.addQueryParameter("action", action)
+        q.forEach { b.addQueryParameter(it.first, it.second) }
+        return b.build().toString()
+    }
+
+    private fun Account.stream(dir: String, file: String) =
+        server.toHttpUrlOrNull()!!.newBuilder().addPathSegment(dir).addPathSegment(user).addPathSegment(pass).addPathSegment(file).build().toString()
+
+    fun liveUrls(i: Item): List<String> {
+        val a = account.value ?: return emptyList()
+        if (a.isM3u) return listOf(i.url)
+        val l = listOf("m3u8", "ts").map { a.stream("live", "${i.id}.$it") }
+        return if (prefs.getBoolean("hls", true)) l else l.reversed()
+    }
+
+    fun vodUrl(p: Play): String {
+        val a = account.value ?: return ""
+        if (a.isM3u) return p.url
+        return a.stream(if (p.kind == EPISODE) "series" else "movie", "${p.id}.${p.ext.ifEmpty { "mp4" }}")
+    }
+
+    // --- Connexion
+
+    fun cleanServer(s: String): String {
+        val t = s.trim().trimEnd('/')
+        return if (t.startsWith("http://", true) || t.startsWith("https://", true)) t else "http://$t"
+    }
+
+    private fun auth(a: Account) {
+        val o = JSONObject(text(a.api()))
+        val u = o.optJSONObject("user_info") ?: throw UserError("Ce serveur ne répond pas comme un serveur Xtream Codes.")
+        if (u.optString("auth", "1") == "0") throw UserError("Identifiant ou mot de passe refusé.")
+        val st = u.optString("status", "Active")
+        if (st.isNotEmpty() && st != "null" && !st.equals("Active", true)) throw UserError("Abonnement non actif (statut : $st).")
+        val f = u.optJSONArray("allowed_output_formats")
+        prefs.edit().putString("tz", o.optJSONObject("server_info")?.optString("timezone").orEmpty()).putBoolean("hls", f == null || f.length() == 0 || (0 until f.length()).any { f.optString(it) == "m3u8" }).apply()
+    }
+
+    /** Renvoie un message d'erreur, ou null si la connexion est acceptée. */
+    suspend fun login(server: String, user: String, pass: String, m3u: String): String? = withContext(Dispatchers.IO) {
+        try {
+            var a = Account(cleanServer(server), user.trim(), pass.trim())
+            if (m3u.isNotBlank()) {
+                val link = cleanServer(m3u)
+                val u = link.toHttpUrlOrNull() ?: throw UserError("Adresse invalide.")
+                val name = u.queryParameter("username"); val pw = u.queryParameter("password")
+                a = Account("", "", "", link)
+                if (u.encodedPath.endsWith("get.php") && name != null && pw != null) {
+                    val x = Account(u.newBuilder().query(null).removePathSegment(u.pathSize - 1).build().toString().trimEnd('/'), name, pw)
+                    if (runCatching { auth(x) }.isSuccess) a = x
+                }
+            }
+            if (!a.isM3u) auth(a)
+            db.wipe(); infos.evictAll(); epgs.evictAll(); prefs.edit().remove("guide2").apply()
+            vault.save(a)
+            account.value = a
+            Addons.forget(); Addons.reload()
+            null
+        } catch (e: Exception) { friendly(e) }
+    }
+
+    fun logout() {
+        job?.cancel()
+        account.value = null
+        Cloud.disconnect(); Addons.forget(); Addons.list.value = null
+        scope.launch(Dispatchers.IO) { syncLock.withLock { vault.save(null); prefs.edit().clear().apply(); db.wipe(); infos.evictAll(); epgs.evictAll() } }
+    }
+
+    // --- Catalogue
+
+    val lastSync get() = prefs.getLong("sync", 0)
+
+    fun syncIfOld() { if (account.value != null && System.currentTimeMillis() - lastSync > 12 * 3600_000L) sync() }
+
+    fun sync() {
+        val a = account.value ?: return
+        if (job?.isActive == true) return
+        job = scope.launch {
+            syncError.value = null
+            try {
+                withContext(Dispatchers.IO) { syncLock.withLock { if (a.isM3u) syncM3u(a) else syncXtream(a) } }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { syncError.value = friendly(e)
+            } finally { syncing.value = null }
+        }
+    }
+
+    private suspend fun syncXtream(a: Account) {
+        var error: Exception? = null
+        for ((kind, label, name) in listOf(Triple(LIVE, "chaînes", "live"), Triple(MOVIE, "films", "vod"), Triple(SERIES, "séries", "series"))) {
+            syncing.value = "Chargement des $label"
+            try {
+                val cats = file(a.api("get_${name}_categories")) { f -> f.bufferedReader().use { Parse.categories(it) } }
+                file(a.api(if (kind == SERIES) "get_series" else "get_${name}_streams")) { f ->
+                    db.replace(kind, cats) { add, _ -> f.bufferedReader(bufferSize = 1 shl 16).use { Parse.items(kind, it, add) }; emptyList() }
+                }
+                rev.update { it + 1 }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { error = e }
+        }
+        if (error != null) throw error
+        prefs.edit().putLong("sync", System.currentTimeMillis()).apply()
+    }
+
+    private fun hash(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+
+    private fun syncM3u(a: Account) {
+        syncing.value = "Téléchargement de la liste"
+        var epg = ""
+        file(a.m3u) { f ->
+            for ((kind, label) in listOf(LIVE to "chaînes", MOVIE to "films", SERIES to "séries")) {
+                syncing.value = "Chargement des $label"
+                db.replace(kind, emptyList(), eps = kind == SERIES) { add, ep ->
+                    val groups = LinkedHashSet<String>(); val seen = HashSet<String>()
+                    epg = f.bufferedReader(bufferSize = 1 shl 16).use { r ->
+                        Parse.m3u(r) { e ->
+                            val k = if (!e.isVod) LIVE else if (e.episode != null) SERIES else MOVIE
+                            if (k != kind) return@m3u
+                            groups += e.group
+                            val x = e.episode
+                            if (x != null) {
+                                val sid = hash(e.group + "/" + x.first)
+                                if (seen.add(sid)) add(Item(SERIES, sid, x.first, e.group, e.logo))
+                                ep(sid, Episode(hash(e.url), x.second, x.third, "Épisode ${x.third}", e.ext, e.url, e.logo))
+                            } else add(Item(kind, hash(e.url), e.name, e.group, e.logo, e.ext, e.tvgId, url = e.url))
+                        }
+                    }
+                    groups.map { Cat(it, it) }
+                }
+                rev.update { it + 1 }
+            }
+        }
+        if (epg.startsWith("http")) runCatching {
+            syncing.value = "Chargement du programme TV"
+            file(epg) { f ->
+                val raw = f.inputStream().buffered()
+                raw.mark(4); val gz = raw.read() == 0x1f && raw.read() == 0x8b; raw.reset()
+                val now = System.currentTimeMillis()
+                (if (gz) GZIPInputStream(raw, 1 shl 16) else raw).use { s ->
+                    val p = Xml.newPullParser().apply { setInput(s, null) }
+                    db.replaceEpg { add -> Parse.xmltv(p) { c, g -> if (g.end > now && g.start < now + 36 * 3600_000L) add(c.lowercase(), g) } }
+                }
+            }
+            epgs.evictAll()
+        }
+        prefs.edit().putLong("sync", System.currentTimeMillis()).apply()
+    }
+
+    suspend fun info(i: Item): Info = withContext(Dispatchers.IO) {
+        val k = "${i.kind}:${i.id}"
+        infos.get(k)?.let { return@withContext it }
+        val a = account.value ?: return@withContext Info()
+        val base = Info(plot = i.plot, year = i.year, rating = i.rating, backdrop = i.backdrop)
+        if (a.isM3u) return@withContext base.copy(episodes = if (i.kind == SERIES) db.episodes(i.id) else emptyList())
+        val r = if (i.kind == SERIES) Parse.seriesInfo(text(a.api("get_series_info", "series_id" to i.id))) else Parse.movieInfo(text(a.api("get_vod_info", "vod_id" to i.id)))
+        r.copy(plot = r.plot.ifEmpty { i.plot }, year = r.year.ifEmpty { i.year }, rating = r.rating.ifEmpty { i.rating }, backdrop = r.backdrop.ifEmpty { i.backdrop }).also { infos.put(k, it) }
+    }
+
+    fun cachedEpg(i: Item): List<Prog>? = epgs.get(i.id)?.second?.filter { it.end > System.currentTimeMillis() }
+
+    /** Programme d'une chaîne, gardé jusqu'à la fin de l'émission en cours. */
+    /** Fuseau du serveur, demandé une seule fois par compte. */
+    @Synchronized private fun zone(a: Account): java.time.ZoneId? {
+        val z = prefs.getString("tz", null) ?: JSONObject(text(a.api())).optJSONObject("server_info")?.optString("timezone").orEmpty().also { prefs.edit().putString("tz", it).apply() }
+        return runCatching { java.time.ZoneId.of(z) }.getOrNull()
+    }
+    suspend fun epg(i: Item): List<Prog> = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        epgs.get(i.id)?.let { (until, l) -> if (now < until) return@withContext l }
+        val a = account.value ?: return@withContext emptyList()
+        epgGate.withPermit {
+            val r = runCatching {
+                if (a.isM3u) db.epg(i.epg.lowercase(), now) else Parse.shortEpg(text(a.api("get_short_epg", "stream_id" to i.id, "limit" to "6")), zone(a)).filter { it.end > now }
+            }
+            val l = r.getOrDefault(emptyList())
+            // Une panne passagère ne doit pas priver la chaîne de programme pendant une demi-heure.
+            epgs.put(i.id, (l.firstOrNull()?.end ?: (now + if (r.isSuccess) 30 * 60_000L else 60_000L)) to l)
+            l
+        }
+    }
+
+    // --- Grille du guide
+
+    private val guideLock = Mutex()
+    private fun guideAge() = System.currentTimeMillis() - prefs.getLong("guide2", 0)
+    /** Prépare le guide pendant que l'utilisateur fait autre chose. */
+    fun warmGuide() {
+        val a = account.value ?: return
+        if (!a.isM3u && guideAge() > 6 * 3600_000L) scope.launch { delay(12_000); if (account.value == a && syncing.value == null && lastSync > 0) refreshGuide() }
+    }
+    /** Rend le guide affichable. Renvoie un message d'erreur, ou null. */
+    suspend fun loadGuide(): String? {
+        // Un guide de moins de quinze heures couvre encore la soirée : il s'affiche tout de suite.
+        if (guideAge() < 15 * 3600_000L) { scope.launch { refreshGuide() }; return null }
+        return refreshGuide()
+    }
+    private suspend fun refreshGuide(): String? = scope.async(Dispatchers.IO) {
+        guideLock.withLock {
+            val now = System.currentTimeMillis()
+            val a = account.value ?: return@withLock null
+            if (a.isM3u || guideAge() < 6 * 3600_000L) return@withLock null
+            try {
+                val url = a.server.toHttpUrlOrNull()!!.newBuilder().addPathSegment("xmltv.php").addQueryParameter("username", a.user).addQueryParameter("password", a.pass).build().toString()
+                val ids = db.epgIds()
+                val l = ArrayList<Pair<String, Prog>>()
+                file(url) { f ->
+                    f.inputStream().use { s ->
+                        Parse.xmltvFast(s, { c, st, en -> en > now - 4 * 3600_000L && st < now + 36 * 3600_000L && c.lowercase() in ids }) { c, g -> l += c.lowercase() to g.copy(desc = g.desc.take(300)) }
+                    }
+                    android.util.Log.i("SeanceGuide", "${l.size} émissions lues en ${System.currentTimeMillis() - now} ms")
+                }
+                db.replaceEpg { add -> l.forEach { add(it.first, it.second) } }
+                shift(a).let { android.util.Log.i("SeanceGuide", "décalage $it, ${System.currentTimeMillis() - now} ms"); if (it != null && it != 0L) db.shiftEpg(it) }
+                prefs.edit().putLong("guide2", now).apply()
+                null
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { friendly(e) }
+        }
+    }.await()
+
+    /** Écart entre les heures du programme complet et celles, déjà recalées, du programme par chaîne. */
+    private fun shift(a: Account): Long? {
+        val seen = ArrayList<Long>()
+        for (i in db.epgSamples(8)) {
+            val l = runCatching { Parse.shortEpg(text(a.api("get_short_epg", "stream_id" to i.id, "limit" to "6")), zone(a)) }.getOrNull().orEmpty()
+            val gap = l.firstNotNullOfOrNull { p -> db.epgTimes(i.epg.lowercase(), p.title).map { p.start - it }.filter { kotlin.math.abs(it) <= 3 * 3600_000L && it % 1800_000L == 0L }.minByOrNull { kotlin.math.abs(it) } } ?: continue
+            seen += gap
+            if (seen.count { it == gap } == 3) return gap
+        }
+        return seen.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+    }
+
+    // --- Catégories masquées
+
+    private val hideLock = Mutex()
+    fun hide(l: List<Pair<Int, String>>, on: Boolean) { scope.launch { hideLock.withLock { io { hide(l, on) } } } }
+    fun filterDone() { scope.launch { hideLock.withLock { }; rev.update { it + 1 } } }
+
+    /** Dernières chaînes regardées, la plus récente d'abord. */
+    private fun seenIds() = prefs.getString("seen", "").orEmpty().split('\n').filter { it.isNotEmpty() }
+    fun seen(i: Item) = prefs.edit().putString("seen", (listOf(i.id) + (seenIds() - i.id)).take(12).joinToString("\n")).apply()
+    suspend fun seenChannels(): List<Item> = io { seenIds().mapNotNull { get(LIVE, it) } }
+
+    suspend fun toggleFav(i: Item): Boolean = io { val on = !isFav(i.kind, i.id); setFav(i.kind, i.id, on); on }.also { userRev.update { it + 1 } }
+
+    fun saveProgress(p: Play, pos: Long, dur: Long) {
+        if (dur <= 0) return
+        scope.launch { io { saveProgress(p, pos, dur) }; userRev.update { it + 1 } }
+    }
+
+    fun plays(i: Item, info: Info): List<Play> =
+        if (i.kind == MOVIE) listOf(Play(MOVIE, i.id, i.name, info.year.ifEmpty { i.year }, i.icon, i.ext, i.url))
+        else info.episodes.map { Play(EPISODE, it.id, i.name, "S${it.season} É${it.num}", it.icon.ifEmpty { i.icon }, it.ext, it.url, i.id) }
+}

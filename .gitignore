@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+google.properties
+signature.properties
+*.p12
+*.jks
+*.keystore
+*.apk
+!fdroid/repo/*.apk
+fake-server/img/

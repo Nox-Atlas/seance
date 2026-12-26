@@ -1,0 +1,1 @@
+Corrigé : sur TV, l'accueil pouvait s'ouvrir trop bas et cacher « Reprendre » et « Ma liste ».

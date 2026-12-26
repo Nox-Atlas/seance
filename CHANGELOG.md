@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.3.0 (26/12/2026)
+- L'association passe par les services Google de l'appareil : on choisit son compte, sans code à recopier.
+- Si ces services refusent, comme sur certaines TV, Séance affiche un QR code à scanner au téléphone, avec le code à côté.
+- Les appareils déjà associés le restent.
+
+## 0.2.2 (26/12/2026)
+- Corrigé : sur TV, l'accueil pouvait s'ouvrir trop bas et cacher « Reprendre » et « Ma liste ».
+
+## 0.2.1 (26/12/2026)
+- Nouvelle clé de signature. Les versions 0.2.0 et antérieures doivent être désinstallées avant d'installer celle-ci.
+- Un addon de torrents ou sans catalogue est maintenant signalé clairement.
+- Corrigé : sélection invisible sur les boutons blancs, et sélection perdue quand une affiche disparaît.
+
+## 0.2.0 (26/12/2026)
+- Nouvelle section Streaming, alimentée par des addons au format Stremio.
+- Synchronisation facultative entre appareils par Google Drive : addons, listes, reprises, catégories masquées et intros.
+
+## 0.1.0 (26/12/2026)
+- Première version : direct, guide des programmes, films et séries par Xtream Codes ou M3U.
+- Reprise de lecture, liste personnelle, recherche, audio et sous-titres, épisode suivant.
+- Bouton « Passer l'intro », retenu pour chaque saison.

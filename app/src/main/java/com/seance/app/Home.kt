@@ -1,0 +1,251 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+package com.seance.app
+
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private data class Shelf(val id: String, val title: String, val items: List<Item>)
+private class HomeData {
+    var shelves by mutableStateOf<List<Shelf>>(emptyList())
+    var resumes by mutableStateOf<List<Resume>>(emptyList())
+    var hero by mutableStateOf<Item?>(null)
+    var info by mutableStateOf<Info?>(null)
+    var loaded by mutableStateOf(false)
+    var rev = -1
+    var job: Job? = null
+    /** La fiche du haut ne suit la sélection qu'une fois celle-ci posée. */
+    fun aim(scope: CoroutineScope, find: suspend () -> Item?) {
+        job?.cancel()
+        job = scope.launch {
+            delay(220)
+            val i = find() ?: return@launch
+            if (i == hero) return@launch
+            info = null; hero = i
+        }
+    }
+}
+
+/** Amène la rangée ciblée toujours à la même hauteur, sans morceau de la précédente. */
+class RowSnap(private val top: Float) : BringIntoViewSpec {
+    @Deprecated("") override val scrollAnimationSpec: AnimationSpec<Float> = tween(200)
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - top
+}
+/** Ne fait défiler une rangée que si l'affiche ciblée approche du bord. */
+private class EdgeScroll(private val margin: Float) : BringIntoViewSpec {
+    @Deprecated("") override val scrollAnimationSpec: AnimationSpec<Float> = tween(150)
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = when {
+        offset < margin -> offset - margin
+        offset + size > containerSize - margin -> offset + size - containerSize + margin
+        else -> 0f
+    }
+}
+
+@Composable
+fun ShelfRow(gap: Dp, first: String?, content: LazyListScope.() -> Unit) {
+    val tv = LocalTv.current
+    val state = rememberLazyListState(prefetchStrategy = remember { LazyListPrefetchStrategy(if (tv) 9 else 6) })
+    // Un nouvel élément en tête ramène la rangée au début, sinon il resterait caché à gauche.
+    var head by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(first) }
+    LaunchedEffect(first) { if (first != head) { head = first; state.scrollToItem(0) } }
+    val row: @Composable () -> Unit = { LazyRow(Modifier.focusRestorer(), state, contentPadding = PaddingValues(horizontal = side(), vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap), content = content) }
+    if (tv) {
+        val m = with(LocalDensity.current) { 40.dp.toPx() }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides remember(m) { EdgeScroll(m) }, content = row)
+    } else row()
+}
+
+/** Ouvre la lecture d'une reprise, avec la suite des épisodes si elle est connue. */
+suspend fun resumeScreen(r: Resume): Screen {
+    if (r.play.kind == EPISODE) {
+        val list = runCatching { Repo.io { get(SERIES, r.play.series) }?.let { Repo.plays(it, Repo.info(it)) } }.getOrNull().orEmpty()
+        val k = list.indexOfFirst { it.id == r.play.id }
+        if (k >= 0) return Screen.Watch(list, k)
+    }
+    return Screen.Watch(listOf(r.play), 0)
+}
+
+@Composable
+fun HomeScreen() {
+    val nav = LocalNav.current
+    val tv = LocalTv.current
+    val entry = LocalEntry.current
+    val d = kept("home") { HomeData() }
+    val rev by Repo.rev.collectAsStateWithLifecycle()
+    val user by Repo.userRev.collectAsStateWithLifecycle()
+    val sync by Repo.syncing.collectAsStateWithLifecycle()
+    val error by Repo.syncError.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    val state = rememberLazyListState()
+    LaunchedEffect(rev, user) {
+        val atTop = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
+        d.resumes = Repo.io { resumes() }
+        val mine = Repo.io { favs(MOVIE) + favs(SERIES) }
+        val live = listOf(Shelf("lr", "Chaînes récentes", Repo.seenChannels()), Shelf("lf", "Chaînes favorites", Repo.io { favs(LIVE) })).filter { it.items.isNotEmpty() }
+        if (d.rev != rev || d.shelves.isEmpty()) {
+            if (d.hero?.let { h -> Repo.io { isHidden(h) } } == true) { d.hero = null; d.info = null }
+            d.shelves = Repo.io {
+                buildList {
+                    add(Shelf("m", "Films ajoutés récemment", recent(MOVIE, 24)))
+                    add(Shelf("s", "Séries mises à jour", recent(SERIES, 24)))
+                    val mc = cats(MOVIE).take(8); val sc = cats(SERIES).take(6)
+                    for (k in 0 until maxOf(mc.size, sc.size)) {
+                        mc.getOrNull(k)?.let { add(Shelf("m" + it.id, it.name, page(MOVIE, it.id, 0, 20))) }
+                        sc.getOrNull(k)?.let { add(Shelf("s" + it.id, "Séries : " + it.name, page(SERIES, it.id, 0, 20))) }
+                    }
+                }.filter { it.items.isNotEmpty() }
+            }
+            d.rev = rev
+        }
+        d.shelves = live + (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", "Ma liste", mine))) + d.shelves.filter { it.id !in setOf("mine", "lr", "lf") }
+        if (d.hero == null) d.hero = (d.shelves.firstOrNull { it.id == "m" } ?: d.shelves.firstOrNull { it.items.first().kind != LIVE })?.items?.firstOrNull()
+        d.loaded = true
+        // Un rayon ajouté en tête resterait caché au-dessus de l'écran.
+        if (atTop) state.requestScrollToItem(0)
+        // La carte ciblée a pu disparaître : la sélection remonte en haut.
+        val k = entry.pending ?: entry.last ?: return@LaunchedEffect
+        val n = k.substringAfter(':').toIntOrNull() ?: return@LaunchedEffect
+        val left = when (val shelf = k.substringBefore(':')) { "r" -> d.resumes.size; "mine", "lf", "lr" -> d.shelves.firstOrNull { it.id == shelf }?.items?.size ?: 0; else -> return@LaunchedEffect }
+        val top = if (d.resumes.isNotEmpty()) "r:0" else d.shelves.firstOrNull()?.let { "${it.id}:0" }
+        if (tv && n >= left && top != null) { state.scrollToItem(0); entry.pending = top }
+    }
+    HeroLoader(d)
+
+    if (d.loaded && d.shelves.isEmpty() && d.resumes.isEmpty()) {
+        when {
+            sync != null -> Message("Préparation de ton catalogue", sync!! + ". Cela ne se fait en entier que la première fois.")
+            error != null -> Message("Catalogue non chargé", error!!) { Btn("Réessayer", key = "retry", primary = true) { Repo.sync() } }
+            else -> Message("Pas de films ni de séries", "Tes chaînes sont dans l'onglet Direct. Si tu as décoché des catégories, tu peux les recocher dans Réglages.")
+        }
+        return
+    }
+    if (tv) LaunchedEffect(d.loaded) { if (d.loaded) entry.default(if (d.resumes.isNotEmpty()) "r:0" else "${d.shelves.first().id}:0") }
+
+    val shelves: @Composable (Modifier, @Composable (() -> Unit)?) -> Unit = { m, header ->
+        LazyColumn(m, state, contentPadding = PaddingValues(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 26.dp)) {
+            if (header != null) item("hero", "hero") { header() }
+            if (d.resumes.isNotEmpty()) item("resume", "resume") {
+                Column {
+                    ShelfTitle("Reprendre")
+                    ShelfRow(14.dp, d.resumes.firstOrNull()?.play?.id) {
+                        itemsIndexed(d.resumes, { _, r -> "${r.play.kind}:${r.play.id}" }) { k, r ->
+                            ResumeCard(r, "r:$k", if (tv) 170.dp else 250.dp, { d.aim(scope) { heroOf(r) } }) { scope.launch { nav.push(resumeScreen(r)) } }
+                        }
+                    }
+                }
+            }
+            items(d.shelves.size, { d.shelves[it].id }, { "shelf" }) { n ->
+                val s = d.shelves[n]
+                Column {
+                    ShelfTitle(s.title)
+                    ShelfRow(if (tv) 12.dp else 14.dp, s.items.firstOrNull()?.id) {
+                        itemsIndexed(s.items, { _, i -> "${i.kind}:${i.id}" }) { k, i ->
+                            if (i.kind == LIVE) ChannelTile(i, "${s.id}:$k", Modifier.width(if (tv) 150.dp else 200.dp)) { nav.open(i) }
+                            else Poster(i, "${s.id}:$k", Modifier.width(if (tv) 104.dp else 160.dp), if (tv) ({ d.aim(scope) { i } }) else null) { nav.open(i) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (tv) Box(Modifier.fillMaxSize()) {
+        TvHero(d)
+        val snap = with(LocalDensity.current) { 34.dp.toPx() }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides remember(snap) { RowSnap(snap) }) {
+            shelves(Modifier.fillMaxSize().padding(top = 262.dp), null)
+        }
+    } else shelves(Modifier.fillMaxSize()) {
+        val h = d.hero ?: return@shelves
+        Box(Modifier.fillMaxWidth().height(500.dp)) {
+            Backdrop(d.info?.backdrop ?: h.backdrop, h.icon, Modifier.fillMaxSize())
+            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = side(), vertical = 12.dp).widthIn(max = 540.dp), Arrangement.spacedBy(14.dp)) {
+                HeroText(h, d.info)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (h.kind == MOVIE) Btn("Lecture", Icons.Rounded.PlayArrow, true) { nav.push(Screen.Watch(Repo.plays(h, d.info ?: Info()), 0)) }
+                    Btn("Voir la fiche", Icons.Rounded.Info, h.kind != MOVIE) { nav.open(h) }
+                    FavBtn(h)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroLoader(d: HomeData) = LaunchedEffect(d.hero) {
+    val h = d.hero ?: return@LaunchedEffect
+    if (d.info == null) d.info = runCatching { Repo.info(h) }.getOrNull()
+}
+
+@Composable
+private fun TvHero(d: HomeData) {
+    val h = d.hero ?: return
+    Backdrop(d.info?.backdrop ?: h.backdrop, h.icon, Modifier.fillMaxWidth().height(360.dp))
+    Column(Modifier.padding(start = side(), top = 72.dp).width(440.dp), Arrangement.spacedBy(7.dp)) { HeroText(h, d.info) }
+}
+
+private suspend fun heroOf(r: Resume) = Repo.io { if (r.play.kind == EPISODE) get(SERIES, r.play.series) else get(MOVIE, r.play.id) }
+
+@Composable
+fun FavBtn(i: Item, key: String? = null) {
+    val scope = rememberCoroutineScope()
+    var on by remember(i) { mutableStateOf(false) }
+    LaunchedEffect(i) { on = Repo.io { isFav(i.kind, i.id) } }
+    Btn("Ma liste", if (on) Icons.Rounded.Check else Icons.Rounded.Add, key = key) { scope.launch { on = Repo.toggleFav(i) } }
+}
+
+@Composable
+fun HeroText(i: Item, info: Info?) {
+    val tv = LocalTv.current
+    T(i.name, if (tv) 30.sp else 46.sp, weight = FontWeight.ExtraBold, lines = 2)
+    val meta = listOf(when (i.kind) { SERIES -> "Série"; LIVE -> "Direct"; else -> "Film" }, info?.year ?: i.year, info?.duration.orEmpty(), info?.genre.orEmpty(), (info?.rating ?: i.rating).let { if (it.isEmpty()) "" else "$it/10" }).filter { it.isNotEmpty() }
+    T(meta.joinToString("  "), if (tv) 13.sp else 16.sp, weight = FontWeight.SemiBold, lines = 1)
+    val plot = info?.plot ?: i.plot
+    if (plot.isNotEmpty()) T(plot, if (tv) 13.sp else 17.sp, lines = 3)
+}
+
+@Composable
+fun ShelfTitle(t: String) = T(t, if (LocalTv.current) 15.sp else 20.sp, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.padding(horizontal = side()))
+
+@Composable
+fun ResumeCard(r: Resume, key: String, w: Dp, onFocus: () -> Unit, onClick: () -> Unit) {
+    val tv = LocalTv.current
+    val left = "reste " + Parse.minutes(((r.dur - r.pos) / 60_000).coerceAtLeast(1))
+    Column(Modifier.width(w)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).press(key, onFocus = if (tv) onFocus else null, onClick = onClick)) {
+            Art(r.play.icon, r.play.title, Modifier.fillMaxSize())
+            Bar(r.pos.toFloat() / r.dur, Modifier.align(Alignment.BottomCenter))
+        }
+        T(r.play.title, if (tv) 13.sp else 16.sp, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.padding(top = 8.dp))
+        T(if (r.play.kind != MOVIE && r.play.sub.isNotEmpty()) "${r.play.sub}, $left" else left.replaceFirstChar { it.uppercase() }, if (tv) 12.sp else 14.sp, Sub, lines = 1)
+    }
+}

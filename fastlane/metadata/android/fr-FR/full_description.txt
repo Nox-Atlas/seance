@@ -1,0 +1,7 @@
+Séance lit ton abonnement IPTV (Xtream Codes ou M3U) et, dans une section séparée, les addons au format Stremio.
+
+Direct, guide des programmes, films, séries, reprise de lecture, liste personnelle, recherche, audio et sous-titres. Utilisable au doigt et à la télécommande.
+
+La synchronisation entre appareils par Google Drive est facultative.
+
+Séance ne fournit aucun contenu, aucune liste et aucun addon, et ne lit pas les torrents.

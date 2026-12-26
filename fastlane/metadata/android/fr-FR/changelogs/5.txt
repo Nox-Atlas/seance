@@ -1,0 +1,2 @@
+Association par les services Google de l'appareil, sans code à recopier.
+Si ces services refusent, comme sur certaines TV, un QR code à scanner s'affiche.
