@@ -42,14 +42,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
-import java.util.Locale
 
 private val Warn = Color(0xFFFF9A9D)
 
 private class Shelfy(val addon: Addon, val cat: Catalog, val id: String) {
-    val title = "${Proto.typeName(cat.type)} : ${cat.name}"
+    val title = tr(R.string.titled, Proto.typeName(cat.type), cat.name)
     var items by mutableStateOf<List<Meta>?>(null)
     var failed by mutableStateOf(false)
 }
@@ -73,7 +70,7 @@ private fun MetaTile(m: Meta, key: String, modifier: Modifier = Modifier, onClic
 @Composable private fun tile(m: Meta) = Modifier.width((if (LocalTv.current) 104.dp else 160.dp) * if (m.wide) 1.7f else 1f)
 
 @Composable
-private fun Back() { val nav = LocalNav.current; if (!LocalTv.current) Btn("Retour", Icons.AutoMirrored.Rounded.ArrowBack) { nav.pop() } }
+private fun Back() { val nav = LocalNav.current; if (!LocalTv.current) Btn(tr(R.string.back), Icons.AutoMirrored.Rounded.ArrowBack) { nav.pop() } }
 
 @Composable
 fun StreamingScreen() {
@@ -101,26 +98,26 @@ fun StreamingScreen() {
     }
     val l = addons ?: return
     if (tv) LaunchedEffect(l.isEmpty()) { entry.default(if (l.isEmpty()) "st:first" else "st:find") }
-    if (l.isEmpty()) return Message("Aucun addon pour l'instant", "Ajoute le lien d'un addon Stremio : ses films et ses séries s'afficheront ici, à part de ton abonnement IPTV.") { Btn("Ajouter un addon", Icons.Rounded.Add, true, "st:first") { nav.push(Screen.Addons) } }
+    if (l.isEmpty()) return Message(tr(R.string.no_addons), tr(R.string.no_addons_text)) { Btn(tr(R.string.add_addon), Icons.Rounded.Add, true, "st:first") { nav.push(Screen.Addons) } }
     val shown = d.rows.filter { !it.items.isNullOrEmpty() }
     val busy = d.rows.any { it.items == null && !it.failed }
     val content: @Composable () -> Unit = {
         LazyColumn(Modifier.fillMaxSize().padding(top = topPad()), ls, PaddingValues(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 24.dp)) {
             item("tools") {
                 Row(Modifier.padding(horizontal = side(), vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Chip("Rechercher", false, "st:find") { nav.push(Screen.AddonSearch) }
-                    Chip("Mes addons", false, "st:addons") { nav.push(Screen.Addons) }
+                    Chip(tr(R.string.search), false, "st:find") { nav.push(Screen.AddonSearch) }
+                    Chip(tr(R.string.my_addons), false, "st:addons") { nav.push(Screen.Addons) }
                     if (busy) CircularProgressIndicator(Modifier.padding(start = 8.dp).size(20.dp), Accent, 2.dp)
                 }
             }
             if (d.resumes.isNotEmpty()) item("resume") {
-                Column { ShelfTitle("Reprendre"); ShelfRow(14.dp, d.resumes.first().play.id) { itemsIndexed(d.resumes, { _, r -> r.play.id }) { k, r -> ResumeCard(r, "sr:$k", if (tv) 170.dp else 250.dp, {}) { nav.push(Screen.StreamDetail(Addons.of(r))) } } } }
+                Column { ShelfTitle(tr(R.string.resume)); ShelfRow(14.dp, d.resumes.first().play.id) { itemsIndexed(d.resumes, { _, r -> r.play.id }) { k, r -> ResumeCard(r, "sr:$k", if (tv) 170.dp else 250.dp, {}) { nav.push(Screen.StreamDetail(Addons.of(r))) } } } }
             }
             if (d.mine.isNotEmpty()) item("mine") {
-                Column { ShelfTitle("Ma liste"); ShelfRow(12.dp, d.mine.first().key) { itemsIndexed(d.mine, { _, m -> m.key }) { k, m -> MetaTile(m, "sm:$k", tile(m)) { nav.push(Screen.StreamDetail(m)) } } } }
+                Column { ShelfTitle(tr(R.string.my_list)); ShelfRow(12.dp, d.mine.first().key) { itemsIndexed(d.mine, { _, m -> m.key }) { k, m -> MetaTile(m, "sm:$k", tile(m)) { nav.push(Screen.StreamDetail(m)) } } } }
             }
             items(shown.size, { shown[it].id }) { n -> ShelfOf(shown[n], 20) }
-            if (!busy && shown.isEmpty()) item("none") { T(if (d.rows.isEmpty()) "Tes addons actifs n'ont pas de catalogue : il n'y a donc rien à parcourir ni à rechercher. Ajoute aussi un addon de catalogue." else "Aucun catalogue n'a répondu. Vérifie la connexion, puis reviens sur cet onglet.", 15.sp, Sub, modifier = Modifier.padding(horizontal = side())) }
+            if (!busy && shown.isEmpty()) item("none") { T(if (d.rows.isEmpty()) tr(R.string.no_catalogues) else tr(R.string.catalogues_silent), 15.sp, Sub, modifier = Modifier.padding(horizontal = side())) }
         }
     }
     if (tv) { val snap = with(LocalDensity.current) { 34.dp.toPx() }; CompositionLocalProvider(LocalBringIntoViewSpec provides remember(snap) { RowSnap(snap) }, content = content) } else content()
@@ -136,7 +133,7 @@ private fun ShelfOf(r: Shelfy, max: Int, more: Boolean = true) {
         ShelfRow(12.dp, l.firstOrNull()?.key) {
             itemsIndexed(l, { _, m -> m.key }) { k, m -> MetaTile(m, "${r.id}#$k", tile(m)) { nav.push(Screen.StreamDetail(m)) } }
             if (more) item("more") {
-                Box(Modifier.size(if (tv) 104.dp else 160.dp, if (tv) 156.dp else 240.dp).press("${r.id}#more") { nav.push(Screen.CatalogGrid(r.addon, r.cat)) }.background(Surf), Alignment.Center) { T("Tout voir", if (tv) 14.sp else 16.sp, weight = FontWeight.SemiBold) }
+                Box(Modifier.size(if (tv) 104.dp else 160.dp, if (tv) 156.dp else 240.dp).press("${r.id}#more") { nav.push(Screen.CatalogGrid(r.addon, r.cat)) }.background(Surf), Alignment.Center) { T(tr(R.string.see_all), if (tv) 14.sp else 16.sp, weight = FontWeight.SemiBold) }
             }
         }
     }
@@ -171,15 +168,15 @@ fun CatalogScreen(a: Addon, c: Catalog) {
     }
     if (tv) LaunchedEffect(d.items.isEmpty(), d.error) { if (d.items.isNotEmpty()) entry.default("cg:0") else if (d.error) entry.default("cg:retry") }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 16.dp)) {
-        Row(Modifier.padding(horizontal = side()), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Back(); T("${Proto.typeName(c.type)} : ${c.name}", if (tv) 20.sp else 26.sp, weight = FontWeight.ExtraBold, lines = 1) }
+        Row(Modifier.padding(horizontal = side()), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Back(); T(tr(R.string.titled, Proto.typeName(c.type), c.name), if (tv) 20.sp else 26.sp, weight = FontWeight.ExtraBold, lines = 1) }
         if (c.genres.isNotEmpty()) LazyRow(Modifier.focusRestorer(), contentPadding = PaddingValues(horizontal = side(), vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (c.firstGenre == null) item("all") { Chip("Tout", d.genre == null, "cg:all") { d.genre = null } }
+            if (c.firstGenre == null) item("all") { Chip(tr(R.string.all), d.genre == null, "cg:all") { d.genre = null } }
             items(c.genres.size) { k -> Chip(c.genres[k], d.genre == c.genres[k], "cg:g$k") { d.genre = c.genres[k] } }
         }
         when {
-            d.error -> Message("Catalogue indisponible", "L'addon « ${a.name} » n'a pas répondu.") { Btn("Réessayer", key = "cg:retry", primary = true) { tries++ } }
+            d.error -> Message(tr(R.string.catalogue_off), tr(R.string.addon_silent, a.name)) { Btn(tr(R.string.retry), key = "cg:retry", primary = true) { tries++ } }
             d.items.isEmpty() && !d.end -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Accent) }
-            d.items.isEmpty() -> Message("Rien ici", "L'addon ne propose rien pour ce choix.")
+            d.items.isEmpty() -> Message(tr(R.string.nothing_here), tr(R.string.addon_empty))
             else -> LazyVerticalGrid(GridCells.Adaptive(if (tv) 112.dp else 150.dp), Modifier.fillMaxSize(), state, PaddingValues(side(), 10.dp, side(), 40.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(d.items.size, { d.items[it].key }) { k -> val m = d.items[k]; MetaTile(m, "cg:$k") { nav.push(Screen.StreamDetail(m)) } }
             }
@@ -206,12 +203,12 @@ fun AddonSearchScreen() {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 16.dp).imePadding(), Arrangement.spacedBy(12.dp)) {
         Row(Modifier.padding(horizontal = side()), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Back()
-            Field(d.text, { d.text = it }, "Film ou série dans tes addons", Modifier.weight(1f), action = ImeAction.Search) { kb?.hide(); if (tv) fm.moveFocus(FocusDirection.Down) }
+            Field(d.text, { d.text = it }, tr(R.string.addon_search_hint), Modifier.weight(1f), action = ImeAction.Search) { kb?.hide(); if (tv) fm.moveFocus(FocusDirection.Down) }
         }
         when {
-            d.asked.isEmpty() -> Message("Que veux-tu regarder ?", "La recherche interroge tous tes addons actifs.")
+            d.asked.isEmpty() -> Message(tr(R.string.search_what), tr(R.string.addon_search_help))
             shown.isEmpty() && busy -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Accent) }
-            shown.isEmpty() -> Message("Aucun résultat", if (d.rows.isEmpty()) "Aucun de tes addons actifs ne permet la recherche." else if (d.rows.all { it.failed }) "Tes addons n'ont pas répondu. Vérifie la connexion." else "Rien ne correspond à « ${d.asked} » dans tes addons.")
+            shown.isEmpty() -> Message(tr(R.string.no_results), if (d.rows.isEmpty()) tr(R.string.addon_no_search) else if (d.rows.all { it.failed }) tr(R.string.addons_silent) else tr(R.string.addon_no_match, d.asked))
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) { items(shown.size, { shown[it].id }) { ShelfOf(shown[it], 60, false) } }
         }
     }
@@ -222,7 +219,7 @@ fun MetaFavBtn(m: Meta, key: String? = null) {
     val scope = rememberCoroutineScope()
     var on by remember(m.key) { mutableStateOf(false) }
     LaunchedEffect(m.key) { on = Addons.isMine(m) }
-    Btn("Ma liste", if (on) Icons.Rounded.Check else Icons.Rounded.Add, key = key) { scope.launch { on = Addons.toggle(m) } }
+    Btn(tr(R.string.my_list), if (on) Icons.Rounded.Check else Icons.Rounded.Add, key = key) { scope.launch { on = Addons.toggle(m) } }
 }
 
 private class SourceData { val list = mutableStateListOf<Stream>(); var done by mutableStateOf(false) }
@@ -248,7 +245,7 @@ fun SourcesScreen(plays: List<Play>, index: Int) {
                 Back()
                 T(p.title, if (tv) 22.sp else 30.sp, weight = FontWeight.ExtraBold, lines = 2)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T(listOf(p.sub, "Choisis une source").filter { it.isNotEmpty() }.joinToString("  "), 15.sp, Sub)
+                    T(listOf(p.label, tr(R.string.pick_source)).filter { it.isNotEmpty() }.joinToString("  "), 15.sp, Sub)
                     if (!d.done) CircularProgressIndicator(Modifier.size(18.dp), Accent, 2.dp)
                 }
                 if (note != null) T(note!!, 15.sp, Warn)
@@ -259,20 +256,20 @@ fun SourcesScreen(plays: List<Play>, index: Int) {
             Column(
                 Modifier.fillMaxWidth().widthIn(max = 900.dp).press("so:$k", 8.dp, 1.01f) {
                     if (s.url.isNotEmpty()) nav.push(Screen.Watch(plays, index, s))
-                    else runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.outside)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { note = "Aucune application de cet appareil ne sait ouvrir ce lien." }
+                    else runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.outside)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { note = tr(R.string.no_app) }
                 }.background(Surf).padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(4.dp),
             ) {
                 T(s.name.replace('\n', ' ').ifEmpty { s.addon }, if (tv) 14.sp else 17.sp, weight = FontWeight.SemiBold, lines = 1)
                 if (s.about.isNotEmpty()) T(s.about, if (tv) 12.sp else 14.sp, Sub, lines = 4)
-                T(s.addon + if (s.url.isEmpty()) ", s'ouvre dans une autre application" else "", 12.sp, Sub, lines = 1)
+                T(if (s.url.isEmpty()) tr(R.string.pair, s.addon, tr(R.string.opens_elsewhere)) else s.addon, 12.sp, Sub, lines = 1)
             }
         }
         if (d.done) item {
             Column(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
-                if (torrents > 0) T(if (torrents == 1) "1 source torrent non affichée : Séance ne lit pas les torrents." else "$torrents sources torrent non affichées : Séance ne lit pas les torrents.", 14.sp, Sub)
+                if (torrents > 0) T(tr(R.string.torrents_hidden, torrents), 14.sp, Sub)
                 if (ok.isEmpty()) {
-                    if (torrents == 0) T(if (Addons.hasStreams(p)) "Aucune source trouvée. Elle n'existe pas encore, ou un addon n'a pas répondu." else "Aucun de tes addons actifs ne fournit de lecture pour ce titre. Ajoute un addon de sources.", 16.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn("Réessayer", primary = true, key = "so:none") { d.done = false; tries++ }; Btn("Mes addons") { nav.push(Screen.Addons) } }
+                    if (torrents == 0) T(if (Addons.hasStreams(p)) tr(R.string.no_sources) else tr(R.string.no_source_addon), 16.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn(tr(R.string.retry), primary = true, key = "so:none") { d.done = false; tries++ }; Btn(tr(R.string.my_addons)) { nav.push(Screen.Addons) } }
                 }
             }
         }
@@ -301,13 +298,13 @@ fun AddonsScreen() {
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = side(), vertical = 16.dp), Arrangement.spacedBy(14.dp)) {
         Back()
-        T("Addons de streaming", 28.sp, weight = FontWeight.ExtraBold)
-        T(if (cloud.linked) "Un addon ajouté ici apparaît aussi sur tes autres appareils associés." else "Colle le lien d'un addon Stremio, celui qui finit par manifest.json.", color = Sub)
-        Field(link, { link = it }, "Lien de l'addon", Modifier.widthIn(max = 700.dp).fillMaxWidth(), KeyboardType.Uri, action = ImeAction.Go) { go() }
+        T(tr(R.string.streaming_addons), 28.sp, weight = FontWeight.ExtraBold)
+        T(if (cloud.linked) tr(R.string.addons_linked) else tr(R.string.addons_help), color = Sub)
+        Field(link, { link = it }, tr(R.string.addon_link), Modifier.widthIn(max = 700.dp).fillMaxWidth(), KeyboardType.Uri, action = ImeAction.Go) { go() }
         if (error != null) T(error!!, 15.sp, Warn)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Btn(if (busy) "Vérification" else "Ajouter", Icons.Rounded.Add, true, "ad:add") { go() }
-            if (!cloud.linked) Btn("Synchroniser mes appareils", key = "ad:cloud") { nav.push(Screen.CloudSync) }
+            Btn(if (busy) tr(R.string.checking) else tr(R.string.add), Icons.Rounded.Add, true, "ad:add") { go() }
+            if (!cloud.linked) Btn(tr(R.string.sync_devices), key = "ad:cloud") { nav.push(Screen.CloudSync) }
             if (busy) CircularProgressIndicator(Modifier.size(24.dp), Accent, 2.dp)
         }
         addons.orEmpty().forEach { a ->
@@ -316,10 +313,10 @@ fun AddonsScreen() {
                     T(a.name, 18.sp, weight = FontWeight.Bold, lines = 1)
                     if (a.about.isNotEmpty()) T(a.about, 14.sp, Sub, lines = 2)
                     // Le chemin peut contenir une clé personnelle : seul le site est affiché.
-                    T(a.base.substringAfter("://").substringBefore('/').substringAfter('@') + (if (a.p2p) ", utilise des torrents, que Séance ne lit pas" else "") + (if (a.catalogs.isEmpty() && a.resources.any { it.name == "stream" }) ". Sans catalogue : fournit seulement des sources aux titres d'autres addons." else ""), 13.sp, Sub, lines = 2)
+                    T(listOfNotNull(a.base.substringAfter("://").substringBefore('/').substringAfter('@'), tr(R.string.uses_torrents).takeIf { a.p2p }, tr(R.string.sources_only).takeIf { a.catalogs.isEmpty() && a.resources.any { it.name == "stream" } }).joinToString(". "), 13.sp, Sub, lines = 2)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (ask == a.base) { Chip("Annuler", false, "ad:no") { ask = null }; Chip(if (cloud.linked) "Supprimer partout" else "Supprimer", true, "ad:yes") { ask = null; entry.pending = "ad:add"; scope.launch { Addons.remove(a) } } }
-                        else { Chip(if (a.on) "Activé" else "Désactivé", a.on, "ad:on:${a.base}") { scope.launch { Addons.enable(a, !a.on) } }; Chip("Supprimer", false, "ad:del:${a.base}") { ask = a.base; entry.pending = "ad:no" } }
+                        if (ask == a.base) { Chip(tr(R.string.cancel), false, "ad:no") { ask = null }; Chip(if (cloud.linked) tr(R.string.delete_everywhere) else tr(R.string.delete), true, "ad:yes") { ask = null; entry.pending = "ad:add"; scope.launch { Addons.remove(a) } } }
+                        else { Chip(if (a.on) tr(R.string.enabled) else tr(R.string.disabled), a.on, "ad:on:${a.base}") { scope.launch { Addons.enable(a, !a.on) } }; Chip(tr(R.string.delete), false, "ad:del:${a.base}") { ask = a.base; entry.pending = "ad:no" } }
                     }
                 }
             }
@@ -340,31 +337,31 @@ fun CloudScreen() {
     if (tv) LaunchedEffect(s.linked, s.code != null) { entry.pending = if (s.code != null) "cl:no" else if (s.linked) "cl:now" else "cl:go" }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = side(), vertical = 16.dp).widthIn(max = 760.dp), Arrangement.spacedBy(14.dp)) {
         Back()
-        T("Synchronisation", 28.sp, weight = FontWeight.ExtraBold)
-        T("Addons, listes, reprises, catégories masquées et intros suivent sur tous tes appareils associés au même compte Google. Séance range ces données dans le fichier seance-synchro.json de ton Drive et n'a accès à aucun autre fichier. Tes identifiants IPTV restent sur chaque appareil.", color = Sub)
+        T(tr(R.string.sync), 28.sp, weight = FontWeight.ExtraBold)
+        T(tr(R.string.sync_text), color = Sub)
         when {
-            !Cloud.ready -> T("La synchronisation demande les services Google, absents ou trop anciens sur cet appareil. Le reste de Séance fonctionne normalement.", color = Warn)
+            !Cloud.ready -> T(tr(R.string.sync_no_google), color = Warn)
             s.code != null -> {
                 val k = s.code!!
                 Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     Qr(k.link, Modifier.size(190.dp))
                     Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
-                        T("Scanne ce QR code avec ton téléphone, puis vérifie que la page affiche ce code :")
+                        T(tr(R.string.scan_qr))
                         T(k.code, 36.sp, weight = FontWeight.ExtraBold, lines = 1)
-                        T("Sans QR code, ouvre ${k.url.removePrefix("https://").removePrefix("www.")} et saisis-le.", 14.sp, Sub)
+                        T(tr(R.string.no_qr, k.url.removePrefix("https://").removePrefix("www.")), 14.sp, Sub)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (!tv) Btn("Ouvrir la page Google", primary = true) { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(k.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                    Btn("Annuler", key = "cl:no") { Cloud.cancel() }
+                    if (!tv) Btn(tr(R.string.open_google), primary = true) { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(k.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    Btn(tr(R.string.cancel), key = "cl:no") { Cloud.cancel() }
                     CircularProgressIndicator(Modifier.size(24.dp), Accent, 2.dp)
                 }
             }
             s.linked -> {
-                T(if (s.busy) "Synchronisation en cours" else if (s.last > 0) "Synchronisé à " + DateFormat.getTimeInstance(DateFormat.SHORT, Locale.FRANCE).format(Date(s.last)) else "Appareil associé")
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn("Synchroniser maintenant", primary = true, key = "cl:now") { scope.launch { Cloud.sync() } }; Btn("Dissocier cet appareil", key = "cl:out") { Cloud.disconnect() } }
+                T(if (s.busy) tr(R.string.syncing) else if (s.last > 0) tr(R.string.synced_at, Texts.time(s.last)) else tr(R.string.linked))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn(tr(R.string.sync_now), primary = true, key = "cl:now") { scope.launch { Cloud.sync() } }; Btn(tr(R.string.unlink), key = "cl:out") { Cloud.disconnect() } }
             }
-            else -> Btn(if (s.busy) "Connexion à Google" else "Associer avec Google", primary = true, key = "cl:go") { if (!s.busy) { if (Cloud.services) accounts.launch(Cloud.chooser()) else Cloud.byCode() } }
+            else -> Btn(if (s.busy) tr(R.string.google_connecting) else tr(R.string.link_google), primary = true, key = "cl:go") { if (!s.busy) { if (Cloud.services) accounts.launch(Cloud.chooser()) else Cloud.byCode() } }
         }
         if (s.error != null) T(s.error!!, color = Warn)
     }

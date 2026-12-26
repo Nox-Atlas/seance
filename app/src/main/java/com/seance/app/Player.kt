@@ -82,10 +82,10 @@ class Engine(c: Context) {
         val f = exo.videoFormat ?: return
         if (f.height <= 0) return
         val name = when { f.width >= 3800 -> "4K"; f.width >= 2500 -> "1440p"; f.width >= 1900 -> "1080p"; f.width >= 1200 -> "720p"; else -> "${f.height}p" }
-        val fps = f.frameRate.takeIf { it > 1 }?.let { " à ${Math.round(it)} images/s" }.orEmpty()
+        val size = f.frameRate.takeIf { it > 1 }?.let { tr(R.string.fps, name, Math.round(it)) } ?: name
         val codec = when (f.sampleMimeType) { "video/hevc" -> "HEVC"; "video/avc" -> "H.264"; "video/av01" -> "AV1"; "video/mpeg2" -> "MPEG-2"; "video/dolby-vision" -> "Dolby Vision"; else -> "" }
         val hdr = if (f.colorInfo != null && androidx.media3.common.ColorInfo.isTransferHdr(f.colorInfo)) "HDR" else ""
-        quality = listOf(name + fps, codec, hdr).filter { it.isNotEmpty() }.joinToString("  ")
+        quality = listOf(size, codec, hdr).filter { it.isNotEmpty() }.joinToString("  ")
     }
     private var urls = emptyList<String>()
     private var live = false
@@ -128,7 +128,7 @@ class Engine(c: Context) {
     private var away = false
     private fun load() {
         if (away) return
-        val u = urls.getOrNull(attempt % urls.size.coerceAtLeast(1)) ?: run { error = "Adresse de lecture absente."; return }
+        val u = urls.getOrNull(attempt % urls.size.coerceAtLeast(1)) ?: run { error = tr(R.string.no_address); return }
         loading = true
         val m = MediaItem.Builder().setUri(u).setSubtitleConfigurations(subs.map { s ->
             val path = s.url.substringBefore('?').lowercase()
@@ -151,13 +151,13 @@ class Engine(c: Context) {
         if (attempt < max) { loading = true; main.postDelayed(::load, if (attempt < urls.size) 0 else 1500); return }
         loading = false
         error = when {
-            addon && code != null -> "Cette source ne répond plus ($code). Reviens en arrière pour en choisir une autre."
-            code == 401 || code == 403 || code == 429 || code == 458 -> "Le serveur refuse la lecture ($code). L'abonnement est peut-être déjà utilisé sur un autre appareil."
-            code != null -> "Ce contenu est indisponible sur le serveur ($code)."
-            e == null -> "Le flux s'est interrompu."
-            e.errorCode in 2000..2999 -> "Le flux ne répond pas. Vérifie la connexion, puis réessaie."
-            e.errorCode in 3000..4999 -> "Cet appareil ne sait pas lire le format de cette vidéo."
-            else -> "Lecture impossible (${e.errorCodeName})."
+            addon && code != null -> tr(R.string.source_dead, code)
+            code == 401 || code == 403 || code == 429 || code == 458 -> tr(R.string.play_denied, code)
+            code != null -> tr(R.string.unavailable, code)
+            e == null -> tr(R.string.stream_cut)
+            e.errorCode in 2000..2999 -> tr(R.string.stream_silent)
+            e.errorCode in 3000..4999 -> tr(R.string.bad_format)
+            else -> tr(R.string.play_failed_why, e.errorCodeName)
         }
     }
     fun retry() { attempt = 0; error = null; load() }
@@ -182,7 +182,7 @@ fun Surface(e: Engine, modifier: Modifier) = AndroidView({ c ->
     PlayerView(c).apply { useController = false; player = e.exo; setShutterBackgroundColor(android.graphics.Color.BLACK); isFocusable = false; descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS }
 }, modifier, onRelease = { it.player = null })
 
-private fun clock(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
+private fun clock(ms: Long): String { val s = ms / 1000; return if (s >= 3600) "%d:%02d:%02d".format(java.util.Locale.ROOT, s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(java.util.Locale.ROOT, s / 60, s % 60) }
 
 @Composable
 fun RoundBtn(icon: ImageVector, label: String, key: String? = null, onClick: () -> Unit) {
@@ -240,7 +240,7 @@ fun WatchScreen(list: List<Play>, index: Int, pick: Stream? = null) {
         if (p.kind != ADDON) { e.open(listOf(Repo.vodUrl(p)), false, from); return@LaunchedEffect }
         e.hold()
         val s = src?.takeIf { it.first == p.id }?.second ?: Proto.follow(Addons.streams(p), src?.second)?.also { src = p.id to it }
-        if (s == null) { e.fail("Aucun addon ne propose de source lisible pour ${p.sub.ifEmpty { "ce titre" }}."); return@LaunchedEffect }
+        if (s == null) { e.fail(tr(R.string.no_source_for, p.label.ifEmpty { tr(R.string.this_title) })); return@LaunchedEffect }
         // Les sous-titres ne retardent pas la lecture plus de quatre secondes.
         val t = kotlinx.coroutines.withTimeoutOrNull(4000) { Addons.subtitles(p, s) } ?: s.subs
         e.open(listOf(s.url), p.ext == "tv", from, s, t)
@@ -289,18 +289,18 @@ fun WatchScreen(list: List<Play>, index: Int, pick: Stream? = null) {
         else if (ui) {
             Box(Modifier.fillMaxSize().background(Color(0x73000000)))
             Row(Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(side(), 20.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-                if (!tv) RoundBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") { nav.pop() }
-                Column { T(p.title, if (tv) 20.sp else 24.sp, weight = FontWeight.Bold, lines = 1); listOf(p.sub, e.quality).filter { it.isNotEmpty() }.let { if (it.isNotEmpty()) T(it.joinToString("  "), 15.sp, Sub, lines = 1) } }
+                if (!tv) RoundBtn(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.back)) { nav.pop() }
+                Column { T(p.title, if (tv) 20.sp else 24.sp, weight = FontWeight.Bold, lines = 1); listOf(p.label, e.quality).filter { it.isNotEmpty() }.let { if (it.isNotEmpty()) T(it.joinToString("  "), 15.sp, Sub, lines = 1) } }
             }
-            if (!tv && !e.loading) Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(36.dp)) {
-                RoundBtn(Ico.Rewind, "Reculer de 10 secondes") { seek(-10_000) }
-                RoundBtn(if (e.playing) Ico.Pause else Icons.Rounded.PlayArrow, if (e.playing) "Pause" else "Lecture") { toggle() }
-                RoundBtn(Ico.Forward, "Avancer de 10 secondes") { seek(10_000) }
-            }
+            if (!tv && !e.loading) Ltr { Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(36.dp)) {
+                RoundBtn(Ico.Rewind, tr(R.string.rewind_10)) { seek(-10_000) }
+                RoundBtn(if (e.playing) Ico.Pause else Icons.Rounded.PlayArrow, if (e.playing) tr(R.string.pause) else tr(R.string.play)) { toggle() }
+                RoundBtn(Ico.Forward, tr(R.string.forward_10)) { seek(10_000) }
+            } }
             Column(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(side(), 18.dp), Arrangement.spacedBy(8.dp)) {
                 var hot by remember { mutableStateOf(false) }
                 val f = drag ?: if (dur > 0) pos.toFloat() / dur else 0f
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Ltr { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     T(clock(if (drag != null) (drag!! * dur).toLong() else pos), 14.sp)
                     BoxWithConstraints(
                         Modifier.weight(1f).height(if (tv) 28.dp else 48.dp).focusRequester(bar).onFocusChanged { hot = it.isFocused }
@@ -325,12 +325,12 @@ fun WatchScreen(list: List<Play>, index: Int, pick: Stream? = null) {
                         Box(Modifier.offset(x = (maxWidth - d) * f.coerceIn(0f, 1f)).size(d).clip(CircleShape).background(if (hot) Color.White else Accent))
                     }
                     T(clock(dur), 14.sp)
-                }
+                } }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (tv) Btn(if (e.playing) "Pause" else "Lecture", if (e.playing) Ico.Pause else Icons.Rounded.PlayArrow) { toggle() }
-                    Btn("Audio et sous-titres", Ico.Subtitles) { menu = true }
-                    if (hasIntro && pos < 15 * 60_000 && dur > 5 * 60_000) Btn("Passer l'intro", Ico.Forward) { skipIntro() }
-                    if (idx < list.lastIndex) Btn("Épisode suivant", Ico.SkipNext) {
+                    if (tv) Btn(if (e.playing) tr(R.string.pause) else tr(R.string.play), if (e.playing) Ico.Pause else Icons.Rounded.PlayArrow) { toggle() }
+                    Btn(tr(R.string.audio_subtitles), Ico.Subtitles) { menu = true }
+                    if (hasIntro && pos < 15 * 60_000 && dur > 5 * 60_000) Btn(tr(R.string.skip_intro), Ico.Forward) { skipIntro() }
+                    if (idx < list.lastIndex) Btn(tr(R.string.next_episode), Ico.SkipNext) {
                         val rest = left
                         if (hasIntro && dur > 10 * 60_000 && rest in 15_000L..300_000L) Repo.scope.launch { Repo.io { setIntro("$season/fin", Intro(rest, 0)) }; credits = rest }
                         go(idx + 1)
@@ -338,29 +338,33 @@ fun WatchScreen(list: List<Play>, index: Int, pick: Stream? = null) {
                 }
             }
         }
-        if (learn != null && !menu) T(if (tv) "Ajuste avec les flèches gauche et droite. Séance retient cet endroit pour la saison." else "Avance ou recule si besoin. Séance retient cet endroit pour la saison.", if (tv) 14.sp else 16.sp,
+        if (learn != null && !menu) T(if (tv) tr(R.string.learn_tv) else tr(R.string.learn_touch), if (tv) 14.sp else 16.sp,
             modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(horizontal = side()).padding(top = if (ui) 84.dp else 20.dp).widthIn(max = 340.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(Color(0xE6141112)).padding(14.dp))
         // À la télécommande, OK lance l'action et Retour la ferme : la carte n'a pas besoin d'être ciblée.
         if (!ui && (nextOn || skipOn)) Column(Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(side(), 28.dp).widthIn(max = 380.dp), Arrangement.spacedBy(10.dp), Alignment.End) {
             if (nextOn) {
                 val n = list[idx + 1]
                 Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(Color(0xE6141112)).padding(16.dp), Arrangement.spacedBy(10.dp)) {
-                    T("Épisode suivant dans ${clock(left.coerceAtLeast(0))}", if (tv) 13.sp else 15.sp, Sub, lines = 1)
-                    T("${n.title}, ${n.sub}", if (tv) 16.sp else 19.sp, weight = FontWeight.Bold, lines = 2)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Btn("Lancer", Icons.Rounded.PlayArrow, true) { go(idx + 1) }; if (!tv) Btn("Masquer") { card = false } }
+                    T(tr(R.string.next_in, clock(left.coerceAtLeast(0))), if (tv) 13.sp else 15.sp, Sub, lines = 1)
+                    T(tr(R.string.pair, n.title, n.label), if (tv) 16.sp else 19.sp, weight = FontWeight.Bold, lines = 2)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Btn(tr(R.string.start), Icons.Rounded.PlayArrow, true) { go(idx + 1) }; if (!tv) Btn(tr(R.string.hide)) { card = false } }
                 }
-            } else Btn("Passer l'intro", Ico.Forward, true) { skipIntro() }
+            } else Btn(tr(R.string.skip_intro), Ico.Forward, true) { skipIntro() }
         }
         if (menu) TrackMenu(e) { menu = false; poke++ }
     }
 }
+
+/** La lecture avance vers la droite dans toutes les langues. */
+@Composable
+private fun Ltr(content: @Composable () -> Unit) = CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr, content = content)
 
 @Composable
 fun Failure(text: String, retry: () -> Unit, close: (() -> Unit)?) {
     val entry = LocalEntry.current
     LaunchedEffect(Unit) { entry.pending = "err" }
     Box(Modifier.fillMaxSize().background(Bg)) {
-        Message("Lecture impossible", text) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn("Réessayer", primary = true, key = "err", onClick = retry); if (close != null) Btn("Fermer", onClick = close) } }
+        Message(tr(R.string.play_failed), text) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn(tr(R.string.retry), primary = true, key = "err", onClick = retry); if (close != null) Btn(tr(R.string.close), onClick = close) } }
     }
 }
 
@@ -375,8 +379,8 @@ fun TrackMenu(e: Engine, close: () -> Unit) {
         val g = e.tracks.groups.filter { it.type == type }
         if (type == C.TRACK_TYPE_TEXT) {
             val off = g.none { it.isSelected }
-            Chip("Désactivés", off, "t:off") { e.exo.trackSelectionParameters = e.exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, true).build() }
-        } else if (g.isEmpty()) T("Aucune piste", 14.sp, Sub)
+            Chip(tr(R.string.subtitles_off), off, "t:off") { e.exo.trackSelectionParameters = e.exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, true).build() }
+        } else if (g.isEmpty()) T(tr(R.string.no_track), 14.sp, Sub)
         g.forEachIndexed { a, tg ->
             for (b in 0 until tg.length) if (tg.isTrackSupported(b)) Chip(names.getTrackName(tg.getTrackFormat(b)), tg.isTrackSelected(b), "t:$type:$a:$b") {
                 e.exo.trackSelectionParameters = e.exo.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type, false).setOverrideForType(TrackSelectionOverride(tg.mediaTrackGroup, b)).build()
@@ -385,10 +389,10 @@ fun TrackMenu(e: Engine, close: () -> Unit) {
     }
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).pointerInput(Unit) { detectTapGestures { close() } }) {
         Column(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(340.dp).background(Bg).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.spacedBy(10.dp)) {
-            Btn("Fermer", key = "track:close", onClick = close)
-            group("Audio", C.TRACK_TYPE_AUDIO)
+            Btn(tr(R.string.close), key = "track:close", onClick = close)
+            group(tr(R.string.audio), C.TRACK_TYPE_AUDIO)
             Spacer(Modifier.height(6.dp))
-            group("Sous-titres", C.TRACK_TYPE_TEXT)
+            group(tr(R.string.subtitles), C.TRACK_TYPE_TEXT)
         }
     }
 }

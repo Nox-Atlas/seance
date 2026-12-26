@@ -40,7 +40,7 @@ fun FilterScreen() {
     LaunchedEffect(Unit) {
         val all = Repo.io { allCats() }
         d.hidden = all.filter { it.hidden }.map { it.kind to it.cat.id }.toSet()
-        val c = java.text.Collator.getInstance(java.util.Locale.FRANCE)
+        val c = java.text.Collator.getInstance()
         d.groups = all.groupBy { Parse.group(it.cat.name) }.map { (g, l) -> g to Group(Parse.groupName(g), l) }
             .sortedWith { a, b -> if (a.first.isEmpty() != b.first.isEmpty()) (if (a.first.isEmpty()) 1 else -1) else c.compare(a.second.name, b.second.name) }.map { it.second }
         if (d.groups.isNotEmpty()) entry.default("f:0")
@@ -56,19 +56,20 @@ fun FilterScreen() {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = side()).padding(top = if (tv) 24.dp else 16.dp), Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!tv) RoundBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour") { nav.pop() }
+            if (!tv) RoundBtn(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.back)) { nav.pop() }
             Column(Modifier.weight(1f)) {
-                T("Pays et catégories", if (tv) 22.sp else 26.sp, weight = FontWeight.ExtraBold, lines = 1)
-                T("Ce qui est décoché disparaît partout, sauf de tes favoris et de tes chaînes récentes.", if (tv) 12.sp else 15.sp, Sub, lines = 2)
+                T(tr(R.string.countries), if (tv) 22.sp else 26.sp, weight = FontWeight.ExtraBold, lines = 1)
+                T(tr(R.string.filter_help), if (tv) 12.sp else 15.sp, Sub, lines = 2)
             }
-            Btn("Tout cocher", key = "all") { set(d.groups.flatMap { it.cats }, false) }
-            Btn("Tout décocher", key = "none") { set(d.groups.flatMap { it.cats }, true) }
+            Btn(tr(R.string.tick_all), key = "all") { set(d.groups.flatMap { it.cats }, false) }
+            Btn(tr(R.string.untick_all), key = "none") { set(d.groups.flatMap { it.cats }, true) }
         }
         val g = d.groups.getOrNull(d.sel)
+        val ahead = keyAhead(); val behind = keyBehind()
         Row(Modifier.fillMaxSize(), Arrangement.spacedBy(20.dp)) {
             LazyColumn(
                 Modifier.width(if (tv) 300.dp else 330.dp).fillMaxHeight().onPreviewKeyEvent { k ->
-                    if (!tv || k.key != Key.DirectionRight || g == null) false
+                    if (!tv || k.key != ahead || g == null) false
                     else { if (k.type == KeyEventType.KeyDown) entry.pending = g.cats.first().key(); true }
                 },
                 rememberLazyListState(), PaddingValues(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -76,23 +77,23 @@ fun FilterScreen() {
                 items(d.groups.size) { k ->
                     val x = d.groups[k]
                     val n = shown(x)
-                    Line(x.name, if (n == x.cats.size || n == 0) "${x.cats.size}" else "$n sur ${x.cats.size}", if (n == 0) 0 else if (n == x.cats.size) 2 else 1, "f:$k", k == d.sel, { d.sel = k }, { set(x.cats, n > 0) })
+                    Line(x.name, if (n == x.cats.size || n == 0) "${x.cats.size}" else tr(R.string.n_of, n, x.cats.size), if (n == 0) 0 else if (n == x.cats.size) 2 else 1, "f:$k", k == d.sel, { d.sel = k }, { set(x.cats, n > 0) })
                 }
             }
             if (g != null) key(d.sel) {
                 LazyColumn(
                     Modifier.weight(1f).fillMaxHeight().onPreviewKeyEvent { k ->
-                        if (!tv || k.key != Key.DirectionLeft) false else { if (k.type == KeyEventType.KeyDown) entry.pending = "f:${d.sel}"; true }
+                        if (!tv || k.key != behind) false else { if (k.type == KeyEventType.KeyDown) entry.pending = "f:${d.sel}"; true }
                     },
                     rememberLazyListState(), PaddingValues(top = 6.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    for ((kind, title) in listOf(LIVE to "Direct", MOVIE to "Films", SERIES to "Séries")) {
+                    for ((kind, title) in listOf(LIVE to tr(R.string.live), MOVIE to tr(R.string.movies), SERIES to tr(R.string.series))) {
                         val l = g.cats.filter { it.kind == kind }
                         if (l.isEmpty()) continue
                         item { T(title, if (tv) 13.sp else 16.sp, Sub, FontWeight.Bold, 1, Modifier.padding(start = 10.dp, top = 8.dp, bottom = 2.dp)) }
                         items(l, { it.key() }) { c ->
                             val on = (c.kind to c.cat.id) !in d.hidden
-                            Line(c.cat.name, "", if (on) 2 else 0, c.key(), false, null) { set(listOf(c), on) }
+                            Line(c.cat.label, "", if (on) 2 else 0, c.key(), false, null) { set(listOf(c), on) }
                         }
                     }
                 }

@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 0.4.0 (26/12/2026)
+- L'interface existe maintenant en français, en anglais et en arabe, avec un affichage de droite à gauche pour l'arabe.
+- Séance suit la langue de l'appareil. À partir d'Android 13, une autre langue peut être choisie dans Réglages.
+
 ## 0.3.0 (26/12/2026)
 - L'association passe par les services Google de l'appareil : on choisit son compte, sans code à recopier.
 - Si ces services refusent, comme sur certaines TV, Séance affiche un QR code à scanner au téléphone, avec le code à côté.

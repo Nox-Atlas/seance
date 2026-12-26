@@ -4,6 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AddonTest {
+    init { TestTexts.french() }
     private val base = "https://a.b/cle"
     @Test fun liensColles() {
         listOf("stremio://a.b/cle/manifest.json", " https://a.b/cle/manifest.json ", "a.b/cle/", "https://a.b/cle/configure", "https://a.b/cle/manifest.json?x=1").forEach { assertEquals(it, base, Proto.base(it)) }

@@ -22,7 +22,7 @@ class Doc(val common: Map<String, Rec> = emptyMap(), val accounts: Map<String, M
 
         fun parse(s: String): Doc {
             val o = JSONObject(s)
-            if (o.getInt("v") > VERSION) throw UserError("Un autre appareil utilise une version plus récente de Séance. Mets celle-ci à jour.")
+            if (o.getInt("v") > VERSION) throw UserError(tr(R.string.newer_version))
             fun part(p: JSONObject?) = p?.keys()?.asSequence()?.mapNotNull { k -> p.optJSONArray(k)?.let { k to Rec(it.getLong(0), if (it.isNull(1)) null else it.getString(1)) } }?.toMap().orEmpty()
             val a = o.optJSONObject("accounts")
             return Doc(part(o.optJSONObject("common")), a?.keys()?.asSequence()?.associateWith { part(a.optJSONObject(it)) }.orEmpty())

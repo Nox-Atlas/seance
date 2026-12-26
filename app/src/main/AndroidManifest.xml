@@ -11,6 +11,8 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:largeHeap="false"
+        android:localeConfig="@xml/langues"
+        android:supportsRtl="true"
         android:theme="@style/Theme.Seance"
         android:usesCleartextTraffic="true">
         <profileable android:shell="true" />

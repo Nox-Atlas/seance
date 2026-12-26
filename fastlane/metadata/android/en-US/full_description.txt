@@ -6,4 +6,4 @@ Sync between devices through Google Drive is optional.
 
 Séance provides no content, no playlists and no add-ons, and does not play torrents.
 
-The interface is currently in French only.
+The interface is available in English, French and Arabic.

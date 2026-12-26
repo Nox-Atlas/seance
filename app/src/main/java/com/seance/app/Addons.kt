@@ -32,9 +32,9 @@ object Addons {
     private suspend fun text(url: String): String = gate.withPermit {
         runInterruptible(Dispatchers.IO) {
             http.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).execute().use { r ->
-                if (!r.isSuccessful) throw UserError("L'addon répond avec une erreur (${r.code}).")
+                if (!r.isSuccessful) throw UserError(tr(R.string.a_error, r.code))
                 val s = r.body!!.source()
-                if (s.request(MAX + 1)) throw UserError("La réponse de l'addon est trop volumineuse.")
+                if (s.request(MAX + 1)) throw UserError(tr(R.string.a_big))
                 s.readUtf8()
             }
         }
@@ -59,18 +59,18 @@ object Addons {
 
     /** Renvoie un message d'erreur, ou null si l'addon est ajouté. */
     suspend fun add(link: String): String? {
-        val b = Proto.base(link) ?: return "Colle un lien d'addon, terminé par manifest.json."
+        val b = Proto.base(link) ?: return tr(R.string.a_paste)
         return try {
             val m = text("$b/manifest.json")
             val a = withContext(Dispatchers.Default) { Proto.manifest(b, m) }
-            if (a.setup) return "« ${a.name} » doit d'abord être configuré sur son site. Colle ensuite le lien personnalisé qu'il te donne."
-            if (a.catalogs.isEmpty() && a.resources.none { it.name in setOf("catalog", "meta", "stream", "subtitles") }) return "« ${a.name} » ne fournit rien que Séance sache utiliser."
+            if (a.setup) return tr(R.string.a_setup, a.name)
+            if (a.catalogs.isEmpty() && a.resources.none { it.name in setOf("catalog", "meta", "stream", "subtitles") }) return tr(R.string.a_useless, a.name)
             save(b, m, true)
             null
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: UserError) { e.message
         } catch (e: java.io.IOException) { Repo.friendly(e)
-        } catch (e: Exception) { "Cette adresse ne répond pas comme un addon Stremio." }
+        } catch (e: Exception) { tr(R.string.a_not_addon) }
     }
     private suspend fun save(b: String, m: String, on: Boolean) { Repo.io { put("a:$b", JSONObject().put("on", on).put("m", m).toString()) }; forget(); reload() }
     suspend fun enable(a: Addon, on: Boolean) {
@@ -121,7 +121,7 @@ object Addons {
     }
     fun hasStreams(p: Play) = active().any { it.serves("stream", p.ext, p.id) } || metas.get(p.series)?.videos?.any { it.id == p.id && it.streams.isNotEmpty() } == true
 
-    private val langs: List<String> by lazy { Locale.getDefault().let { l -> listOf(runCatching { l.isO3Language }.getOrDefault(""), l.language) } + listOf("fre", "fra", "fr", "ara", "ar", "eng", "en") }
+    private val langs: List<String> get() = Locale.getDefault().let { l -> listOf(runCatching { l.isO3Language }.getOrDefault(""), l.language) } + listOf("fre", "fra", "fr", "ara", "ar", "eng", "en")
     suspend fun subtitles(p: Play, s: Stream): List<Subs> {
         val k = "${p.ext}/${p.id}/${s.file}"
         val l = subs.get(k) ?: coroutineScope {

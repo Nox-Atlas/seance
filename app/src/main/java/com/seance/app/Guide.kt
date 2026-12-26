@@ -42,7 +42,7 @@ private const val HALF = 30 * 60_000L
 private const val HOUR = 2 * HALF
 private const val SPAN = 5 * HALF
 private fun floor(t: Long) = t - Math.floorMod(t, HALF)
-private fun hm(t: Long) = SimpleDateFormat("HH:mm", Locale.FRANCE).format(Date(t))
+private fun hm(t: Long) = SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(t))
 private fun tonight(now: Long): Long = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.HOUR_OF_DAY, 20); set(Calendar.MINUTE, 30); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
 
 private class GuideData {
@@ -100,21 +100,21 @@ fun GuideScreen() {
 
     Column(Modifier.fillMaxSize().padding(top = topPad())) {
         val rows = d.rows
-        if (d.error != null) { Message("Guide non chargé", d.error!!) { Btn("Réessayer", key = "retry", primary = true) { tries++ } }; return@Column }
-        if (d.cats == null || rows == null) { Message("Chargement du guide", "Le programme de toutes tes chaînes arrive.") { CircularProgressIndicator(color = Accent) }; return@Column }
+        if (d.error != null) { Message(tr(R.string.guide_failed), d.error!!) { Btn(tr(R.string.retry), key = "retry", primary = true) { tries++ } }; return@Column }
+        if (d.cats == null || rows == null) { Message(tr(R.string.guide_loading), tr(R.string.guide_loading_text)) { CircularProgressIndicator(color = Accent) }; return@Column }
         val chips = rememberLazyListState()
         // La catégorie affichée reste visible dans la rangée, et la touche haut y ramène.
         LaunchedEffect(d.cats) { val k = d.cats!!.indexOfFirst { it.id == d.cat }; if (k >= 0) chips.scrollToItem(k + 2) }
         LazyRow(Modifier.focusRestorer(), chips, contentPadding = PaddingValues(horizontal = side(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Chip("Maintenant", d.t0 == min, "g:now") { show(now) } }
-            if (now < tonight(now)) item { Chip("Ce soir", d.t0 == tonight(now), "g:eve") { show(tonight(now)) } }
+            item { Chip(tr(R.string.now), d.t0 == min, "g:now") { show(now) } }
+            if (now < tonight(now)) item { Chip(tr(R.string.tonight), d.t0 == tonight(now), "g:eve") { show(tonight(now)) } }
             item { Spacer(Modifier.width(14.dp)) }
-            item { Chip("Favoris", d.cat == FAV, "g:fav") { d.cat = FAV } }
+            item { Chip(tr(R.string.favourites), d.cat == FAV, "g:fav") { d.cat = FAV } }
             val c = d.cats!!
-            items(c.size, { c[it].id }) { k -> Chip(c[k].name, d.cat == c[k].id, "g:${c[k].id}") { d.cat = c[k].id } }
+            items(c.size, { c[it].id }) { k -> Chip(c[k].label, d.cat == c[k].id, "g:${c[k].id}") { d.cat = c[k].id } }
         }
         if (rows.isEmpty()) {
-            Message("Aucun programme ici", if (d.cats!!.isEmpty()) "Ton fournisseur ne donne pas de programme pour les chaînes affichées." else "Aucune chaîne favorite n'a de programme. Choisis une catégorie ci-dessus.")
+            Message(tr(R.string.guide_empty), if (d.cats!!.isEmpty()) tr(R.string.guide_empty_all) else tr(R.string.guide_empty_fav))
             return@Column
         }
         val ch = rows.getOrNull(d.row)
@@ -122,10 +122,10 @@ fun GuideScreen() {
         Row(Modifier.fillMaxWidth().height(if (tv) 84.dp else 104.dp).padding(horizontal = side(), vertical = 4.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                 T(p?.title ?: ch?.name.orEmpty(), if (tv) 18.sp else 22.sp, weight = FontWeight.Bold, lines = 1)
-                T(if (p != null) "${ch?.name}, ${hm(p.start)} à ${hm(p.end)}" else "Pas de programme à ${hm(d.at)}", if (tv) 12.sp else 15.sp, Sub, lines = 1)
+                T(if (p != null) tr(R.string.from_to, ch?.name.orEmpty(), hm(p.start), hm(p.end)) else tr(R.string.no_programme_at, hm(d.at)), if (tv) 12.sp else 15.sp, Sub, lines = 1)
                 if (p != null && p.desc.isNotEmpty()) T(p.desc, if (tv) 12.sp else 15.sp, lines = 2)
             }
-            if (!tv && ch != null) Btn("Regarder", Icons.Rounded.PlayArrow, true) { watch(ch) }
+            if (!tv && ch != null) Btn(tr(R.string.watch), Icons.Rounded.PlayArrow, true) { watch(ch) }
         }
         val chW = if (tv) 170.dp else 200.dp
         val rowH = if (tv) 46.dp else 64.dp
@@ -145,6 +145,9 @@ fun GuideScreen() {
                 LaunchedEffect(d.row, rows) { val f = state.firstVisibleItemIndex; if (d.row < f) state.scrollToItem(d.row) else if (d.row >= f + visible) state.scrollToItem(d.row - visible + 1) else if (state.firstVisibleItemScrollOffset > 0) state.scrollToItem(f) }
             } else LaunchedEffect(d.cat) { if (d.row == 0) state.scrollToItem(0) }
 
+            val ahead = keyAhead(); val behind = keyBehind()
+            // En arabe, le temps avance vers la gauche.
+            val way = if (ahead == Key.DirectionLeft) -1 else 1
             fun side(by: Int) {
                 val l = d.list(rows.getOrNull(d.row))
                 val c = d.cur()
@@ -158,12 +161,12 @@ fun GuideScreen() {
             }
             Box(
                 Modifier.fillMaxSize().clipToBounds()
-                    .then(if (!tv) Modifier.pointerInput(pxMs) { detectHorizontalDragGestures { c, dx -> c.consume(); d.t0 = (d.t0 - (dx / pxMs).toLong()).coerceIn(floor(System.currentTimeMillis()), System.currentTimeMillis() + 30 * HOUR) } }
+                    .then(if (!tv) Modifier.pointerInput(pxMs, way) { detectHorizontalDragGestures { c, dx -> c.consume(); d.t0 = (d.t0 - (way * dx / pxMs).toLong()).coerceIn(floor(System.currentTimeMillis()), System.currentTimeMillis() + 30 * HOUR) } }
                     else Modifier.focusRequester(fr).onFocusChanged { hot = it.isFocused; if (it.isFocused) entry.focused("grid") }.onKeyEvent { k ->
                         val down = k.type == KeyEventType.KeyDown
                         when (k.key) {
-                            Key.DirectionRight -> { if (down) side(1); true }
-                            Key.DirectionLeft -> { if (down) side(-1); true }
+                            ahead -> { if (down) side(1); true }
+                            behind -> { if (down) side(-1); true }
                             Key.DirectionDown -> { if (down && d.row < rows.lastIndex) d.row++; true }
                             Key.DirectionUp -> { if (down) { if (d.row > 0) d.row-- else entry.pending = if (d.cat == FAV) "g:fav" else "g:${d.cat}" }; true }
                             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (down) armed[0] = true else if (armed[0]) { armed[0] = false; rows.getOrNull(d.row)?.let(::watch) }; true }

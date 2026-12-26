@@ -103,6 +103,10 @@ object Repo {
     fun touch() = userRev.update { it + 1 }
     fun catalogChanged() = rev.update { it + 1 }
 
+    private var language = java.util.Locale.getDefault()
+    /** Les fiches gardées en mémoire contiennent des textes de l'ancienne langue. */
+    fun checkLanguage() { val l = java.util.Locale.getDefault(); if (l != language) { language = l; infos.evictAll(); Addons.forget() } }
+
     fun res(): android.content.res.Resources = app.resources
     fun context(): android.content.Context = app
 
@@ -112,30 +116,30 @@ object Repo {
 
     private fun fail(code: Int): Nothing = throw UserError(
         when (code) {
-            401, 403 -> "Le serveur refuse l'accès ($code). Vérifie l'identifiant, le mot de passe et la date de fin d'abonnement."
-            404 -> "Adresse introuvable sur ce serveur (404)."
-            else -> "Le serveur répond avec une erreur ($code)."
+            401, 403 -> tr(R.string.s_denied, code)
+            404 -> tr(R.string.s_404)
+            else -> tr(R.string.s_error, code)
         }
     )
     fun friendly(e: Throwable): String = when (e) {
         is UserError -> e.message!!
-        is java.net.UnknownHostException -> "Serveur introuvable. Vérifie l'adresse et la connexion Internet."
-        is java.net.SocketTimeoutException -> "Le serveur met trop de temps à répondre."
-        is java.net.ConnectException -> "Connexion refusée par le serveur. Vérifie l'adresse et le port."
-        is javax.net.ssl.SSLException -> "Connexion sécurisée impossible. Essaie l'adresse en http://"
-        is org.json.JSONException, is com.google.gson.stream.MalformedJsonException, is IllegalStateException -> "Le serveur a répondu, mais pas avec un catalogue Xtream Codes."
-        else -> "Connexion impossible (${e.javaClass.simpleName})."
+        is java.net.UnknownHostException -> tr(R.string.s_unknown)
+        is java.net.SocketTimeoutException -> tr(R.string.s_slow)
+        is java.net.ConnectException -> tr(R.string.s_refused)
+        is javax.net.ssl.SSLException -> tr(R.string.s_tls)
+        is org.json.JSONException, is com.google.gson.stream.MalformedJsonException, is IllegalStateException -> tr(R.string.s_not_xtream)
+        else -> tr(R.string.s_failed, e.javaClass.simpleName)
     }
 
     private fun text(url: String): String {
-        val req = runCatching { Request.Builder().url(url).build() }.getOrElse { throw UserError("Adresse invalide.") }
+        val req = runCatching { Request.Builder().url(url).build() }.getOrElse { throw UserError(tr(R.string.bad_address)) }
         http.newCall(req).execute().use { r -> if (!r.isSuccessful) fail(r.code); return r.body!!.string() }
     }
 
     private fun <T> file(url: String, f: (File) -> T): T {
         val t = File.createTempFile("catalogue", null, app.cacheDir)
         try {
-            val req = runCatching { Request.Builder().url(url).build() }.getOrElse { throw UserError("Adresse invalide.") }
+            val req = runCatching { Request.Builder().url(url).build() }.getOrElse { throw UserError(tr(R.string.bad_address)) }
             http.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) fail(r.code)
                 t.outputStream().use { o -> r.body!!.byteStream().copyTo(o, 1 shl 16) }
@@ -145,7 +149,7 @@ object Repo {
     }
 
     private fun Account.api(action: String? = null, vararg q: Pair<String, String>): String {
-        val b = (server.toHttpUrlOrNull() ?: throw UserError("Adresse du serveur invalide.")).newBuilder()
+        val b = (server.toHttpUrlOrNull() ?: throw UserError(tr(R.string.bad_server))).newBuilder()
             .addPathSegment("player_api.php").addQueryParameter("username", user).addQueryParameter("password", pass)
         if (action != null) b.addQueryParameter("action", action)
         q.forEach { b.addQueryParameter(it.first, it.second) }
@@ -177,10 +181,10 @@ object Repo {
 
     private fun auth(a: Account) {
         val o = JSONObject(text(a.api()))
-        val u = o.optJSONObject("user_info") ?: throw UserError("Ce serveur ne répond pas comme un serveur Xtream Codes.")
-        if (u.optString("auth", "1") == "0") throw UserError("Identifiant ou mot de passe refusé.")
+        val u = o.optJSONObject("user_info") ?: throw UserError(tr(R.string.not_xtream))
+        if (u.optString("auth", "1") == "0") throw UserError(tr(R.string.bad_login))
         val st = u.optString("status", "Active")
-        if (st.isNotEmpty() && st != "null" && !st.equals("Active", true)) throw UserError("Abonnement non actif (statut : $st).")
+        if (st.isNotEmpty() && st != "null" && !st.equals("Active", true)) throw UserError(tr(R.string.inactive, st))
         val f = u.optJSONArray("allowed_output_formats")
         prefs.edit().putString("tz", o.optJSONObject("server_info")?.optString("timezone").orEmpty()).putBoolean("hls", f == null || f.length() == 0 || (0 until f.length()).any { f.optString(it) == "m3u8" }).apply()
     }
@@ -191,7 +195,7 @@ object Repo {
             var a = Account(cleanServer(server), user.trim(), pass.trim())
             if (m3u.isNotBlank()) {
                 val link = cleanServer(m3u)
-                val u = link.toHttpUrlOrNull() ?: throw UserError("Adresse invalide.")
+                val u = link.toHttpUrlOrNull() ?: throw UserError(tr(R.string.bad_address))
                 val name = u.queryParameter("username"); val pw = u.queryParameter("password")
                 a = Account("", "", "", link)
                 if (u.encodedPath.endsWith("get.php") && name != null && pw != null) {
@@ -236,8 +240,8 @@ object Repo {
 
     private suspend fun syncXtream(a: Account) {
         var error: Exception? = null
-        for ((kind, label, name) in listOf(Triple(LIVE, "chaînes", "live"), Triple(MOVIE, "films", "vod"), Triple(SERIES, "séries", "series"))) {
-            syncing.value = "Chargement des $label"
+        for ((kind, label, name) in listOf(Triple(LIVE, R.string.load_channels, "live"), Triple(MOVIE, R.string.load_movies, "vod"), Triple(SERIES, R.string.load_series, "series"))) {
+            syncing.value = tr(label)
             try {
                 val cats = file(a.api("get_${name}_categories")) { f -> f.bufferedReader().use { Parse.categories(it) } }
                 file(a.api(if (kind == SERIES) "get_series" else "get_${name}_streams")) { f ->
@@ -254,11 +258,11 @@ object Repo {
     private fun hash(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
 
     private fun syncM3u(a: Account) {
-        syncing.value = "Téléchargement de la liste"
+        syncing.value = tr(R.string.load_playlist)
         var epg = ""
         file(a.m3u) { f ->
-            for ((kind, label) in listOf(LIVE to "chaînes", MOVIE to "films", SERIES to "séries")) {
-                syncing.value = "Chargement des $label"
+            for ((kind, label) in listOf(LIVE to R.string.load_channels, MOVIE to R.string.load_movies, SERIES to R.string.load_series)) {
+                syncing.value = tr(label)
                 db.replace(kind, emptyList(), eps = kind == SERIES) { add, ep ->
                     val groups = LinkedHashSet<String>(); val seen = HashSet<String>()
                     epg = f.bufferedReader(bufferSize = 1 shl 16).use { r ->
@@ -280,7 +284,7 @@ object Repo {
             }
         }
         if (epg.startsWith("http")) runCatching {
-            syncing.value = "Chargement du programme TV"
+            syncing.value = tr(R.string.load_epg)
             file(epg) { f ->
                 val raw = f.inputStream().buffered()
                 raw.mark(4); val gz = raw.read() == 0x1f && raw.read() == 0x8b; raw.reset()

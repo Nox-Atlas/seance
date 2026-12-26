@@ -59,12 +59,12 @@ fun BrowseScreen(kind: Int) {
     val p = d.pager ?: return
     Column(Modifier.fillMaxSize().padding(top = topPad())) {
         LazyRow(Modifier.focusRestorer(), rememberLazyListState(), PaddingValues(horizontal = side(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item("all") { Chip("Tout", d.cat == null, "c:all") { d.cat = null } }
-            item("pick") { Chip("Choisir les catégories", false, "c:pick") { nav.push(Screen.Filter) } }
+            item("all") { Chip(tr(R.string.all), d.cat == null, "c:all") { d.cat = null } }
+            item("pick") { Chip(tr(R.string.pick_categories), false, "c:pick") { nav.push(Screen.Filter) } }
             val c = d.cats.orEmpty()
-            items(c.size, { c[it].id }) { k -> Chip(c[k].name, d.cat == c[k].id, "c:${c[k].id}") { d.cat = c[k].id } }
+            items(c.size, { c[it].id }) { k -> Chip(c[k].label, d.cat == c[k].id, "c:${c[k].id}") { d.cat = c[k].id } }
         }
-        if (p.count == 0) Message(if (sync != null) "Chargement" else "Rien ici", sync ?: "Aucune catégorie n'est cochée, ou ton abonnement ne propose rien ici.")
+        if (p.count == 0) Message(if (sync != null) tr(R.string.loading) else tr(R.string.nothing_here), sync ?: tr(R.string.browse_empty))
         else key(d.cat) {
             LazyVerticalGrid(cells(), Modifier.fillMaxSize(), rememberLazyGridState(), PaddingValues(side(), 10.dp, side(), 40.dp), horizontalArrangement = gap(), verticalArrangement = gap()) {
                 items(p.count, contentType = { 0 }) { k -> val i = p.item(k); Poster(i, "g:$k", Modifier.fillMaxWidth()) { i?.let(nav::open) } }
@@ -94,11 +94,11 @@ fun MineScreen() {
     var l by kept("mine") { mutableStateOf<List<List<Item>>?>(null) }
     LaunchedEffect(user) { l = Repo.io { listOf(favs(LIVE), favs(MOVIE), favs(SERIES)) } }
     val v = l ?: return
-    if (v.all { it.isEmpty() }) return Message("Ta liste est vide", "Ajoute un film ou une série avec le bouton Ma liste de sa fiche, une chaîne avec le cœur du direct.")
+    if (v.all { it.isEmpty() }) return Message(tr(R.string.list_empty), tr(R.string.list_empty_text))
     // Sur TV la grille commence sous le menu : superposée, la touche bas ne l'atteint pas.
     val under = if (LocalTv.current) topPad() else 0.dp
     LazyVerticalGrid(cells(), Modifier.fillMaxSize().padding(top = under), rememberLazyGridState(), PaddingValues(side(), topPad() - under + 6.dp, side(), 40.dp), horizontalArrangement = gap(), verticalArrangement = gap()) {
-        section("Chaînes", v[0], "l", nav::open); section("Films", v[1], "m", nav::open); section("Séries", v[2], "s", nav::open)
+        section(tr(R.string.channels), v[0], "l", nav::open); section(tr(R.string.movies), v[1], "m", nav::open); section(tr(R.string.series), v[2], "s", nav::open)
     }
 }
 
@@ -119,14 +119,14 @@ fun SearchScreen() {
         res = t to Repo.io { listOf(search(t, LIVE, 60), search(t, MOVIE, 60), search(t, SERIES, 60)) }
     }
     Column(Modifier.fillMaxSize().padding(top = topPad()).imePadding()) {
-        Field(text, { text = it }, "Chaîne, film ou série", Modifier.focusRequester(fr).padding(horizontal = side()).fillMaxWidth(), action = ImeAction.Search) { kb?.hide(); if (tv) fm.moveFocus(FocusDirection.Down) }
+        Field(text, { text = it }, tr(R.string.search_hint), Modifier.focusRequester(fr).padding(horizontal = side()).fillMaxWidth(), action = ImeAction.Search) { kb?.hide(); if (tv) fm.moveFocus(FocusDirection.Down) }
         if (tv) LaunchedEffect(Unit) { if (text.isEmpty()) { withFrameNanos { }; runCatching { fr.requestFocus() } } }
         val r = res
         when {
-            r == null -> Message("Que veux-tu regarder ?", "Deux lettres suffisent. Les accents ne comptent pas.")
-            r.second.all { it.isEmpty() } -> Message("Aucun résultat", "Rien ne correspond à « ${r.first} » dans ton catalogue.")
+            r == null -> Message(tr(R.string.search_what), tr(R.string.search_help))
+            r.second.all { it.isEmpty() } -> Message(tr(R.string.no_results), tr(R.string.no_match, r.first))
             else -> LazyVerticalGrid(cells(), Modifier.fillMaxSize(), rememberLazyGridState(), PaddingValues(side(), 14.dp, side(), 40.dp), horizontalArrangement = gap(), verticalArrangement = gap()) {
-                listOf(Triple("Films", r.second[1], "m"), Triple("Séries", r.second[2], "s"), Triple("Chaînes", r.second[0], "l"))
+                listOf(Triple(tr(R.string.movies), r.second[1], "m"), Triple(tr(R.string.series), r.second[2], "s"), Triple(tr(R.string.channels), r.second[0], "l"))
                     .sortedBy { (_, l, _) -> if (l.firstOrNull()?.let { Parse.whole(it.name, r.first) } == true) 0 else 1 }
                     .forEach { (title, l, tag) -> section(title, l, tag, nav::open) }
             }

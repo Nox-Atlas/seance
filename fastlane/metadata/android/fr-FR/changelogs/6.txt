@@ -1,0 +1,2 @@
+Interface en français, en anglais et en arabe, avec un affichage de droite à gauche pour l'arabe.
+Choix de la langue dans Réglages à partir d'Android 13.

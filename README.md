@@ -6,7 +6,7 @@ A video player for Android tablets and Android TV: IPTV on one side, add-on stre
 
 **Séance provides no content, no playlists and no add-ons.** You use your own sources and must have the right to watch them.
 
-*The app's interface is currently in French only.*
+The interface is available in English, French and Arabic, with a right-to-left layout for Arabic.
 
 ![Streaming section](docs/captures/accueil-streaming.jpg)
 

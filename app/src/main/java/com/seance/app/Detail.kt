@@ -50,18 +50,18 @@ fun DetailScreen(i: Item, meta: Meta? = null) {
         LazyColumn(Modifier.fillMaxSize(), rememberLazyListState(), PaddingValues(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Column(Modifier.statusBarsPadding().padding(horizontal = side()).padding(top = if (tv) 70.dp else 16.dp, bottom = 10.dp).widthIn(max = if (tv) 480.dp else 620.dp), Arrangement.spacedBy(if (tv) 9.dp else 16.dp)) {
-                    if (!tv) { Btn("Retour", Icons.AutoMirrored.Rounded.ArrowBack) { nav.pop() }; Spacer(Modifier.height(70.dp)) }
+                    if (!tv) { Btn(tr(R.string.back), Icons.AutoMirrored.Rounded.ArrowBack) { nav.pop() }; Spacer(Modifier.height(70.dp)) }
                     HeroText(i, n)
-                    if (n != null && n.cast.isNotEmpty()) T("Avec ${n.cast}", if (tv) 12.sp else 15.sp, Sub, lines = 2)
-                    if (error) { T(if (meta != null) "Aucun addon n'a renvoyé la fiche." else "Le serveur n'a pas renvoyé la fiche.", 15.sp, Sub); Btn("Réessayer", key = "retry") { tries++ } }
+                    if (n != null && n.cast.isNotEmpty()) T(tr(R.string.with_cast, n.cast), if (tv) 12.sp else 15.sp, Sub, lines = 2)
+                    if (error) { T(if (meta != null) tr(R.string.no_page_addon) else tr(R.string.no_page), 15.sp, Sub); Btn(tr(R.string.retry), key = "retry") { tries++ } }
                     else if (n == null && (i.kind == SERIES || meta != null)) CircularProgressIndicator(color = Accent)
-                    else if (i.kind == SERIES && eps.isEmpty()) T("Aucun épisode disponible pour l'instant.", 15.sp, Sub)
+                    else if (i.kind == SERIES && eps.isEmpty()) T(tr(R.string.no_episodes), 15.sp, Sub)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (plays.isNotEmpty()) {
                             val resume = last != null && !done && last.pos > 30_000
-                            val label = (if (resume) "Reprendre" else "Lecture") + if (i.kind == SERIES && plays[next].sub.length < 12) " ${plays[next].sub}" else ""
+                            val label = (if (resume) tr(R.string.resume) else tr(R.string.play)) + if (i.kind == SERIES && plays[next].sub.length < 12) " ${plays[next].label}" else ""
                             Btn(label, Icons.Rounded.PlayArrow, true, "play") { start(next) }
-                            if (resume && i.kind == MOVIE && meta == null) Btn("Depuis le début", Ico.Replay, key = "restart") { Repo.saveProgress(plays[0], 0, last!!.dur); nav.push(Screen.Watch(plays, 0)) }
+                            if (resume && i.kind == MOVIE && meta == null) Btn(tr(R.string.from_start), Ico.Replay, key = "restart") { Repo.saveProgress(plays[0], 0, last!!.dur); nav.push(Screen.Watch(plays, 0)) }
                         }
                         if (meta != null) MetaFavBtn(full ?: meta, "fav") else FavBtn(i, "fav")
                     }
@@ -69,7 +69,7 @@ fun DetailScreen(i: Item, meta: Meta? = null) {
             }
             if (seasons.size > 1) item {
                 LazyRow(Modifier.focusRestorer(), contentPadding = PaddingValues(horizontal = side(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(seasons.size) { k -> Chip(if (seasons[k] == 0) "Hors saison" else "Saison ${seasons[k]}", seasons[k] == cur, "s:${seasons[k]}") { season = seasons[k] } }
+                    items(seasons.size) { k -> Chip(if (seasons[k] == 0) tr(R.string.specials) else tr(R.string.season_n, seasons[k]), seasons[k] == cur, "s:${seasons[k]}") { season = seasons[k] } }
                 }
             }
             val shown = eps.withIndex().filter { it.value.season == cur }

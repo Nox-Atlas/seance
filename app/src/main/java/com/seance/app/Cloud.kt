@@ -65,7 +65,7 @@ object Cloud {
 
     fun init() { state.value = State(linked = known()) }
 
-    private class Refused(val code: Int, val reason: String) : java.io.IOException("Google répond avec une erreur ($code).")
+    private class Refused(val code: Int, val reason: String) : java.io.IOException(tr(R.string.g_error, code))
     private fun call(r: Request): String = http.newCall(r).execute().use { a ->
         val t = a.body?.string().orEmpty()
         if (!a.isSuccessful) throw Refused(a.code, runCatching { JSONObject(t).let { it.optJSONObject("error")?.optString("status") ?: it.optString("error") } }.getOrDefault(""))
@@ -80,15 +80,15 @@ object Cloud {
     private suspend fun <T> google(t: () -> Task<T>): T = withContext(Dispatchers.IO) {
         try { Tasks.await(t(), 40, TimeUnit.SECONDS) }
         catch (e: java.util.concurrent.ExecutionException) { throw reason(e.cause ?: e) }
-        catch (e: java.util.concurrent.TimeoutException) { throw UserError("Google met trop de temps à répondre.") }
+        catch (e: java.util.concurrent.TimeoutException) { throw UserError(tr(R.string.g_slow)) }
     }
     /** Ces services refusent Séance : certaines TV répondent INVALID_SCOPE à toute demande. */
     private class Unfit : Exception()
     private fun reason(e: Throwable): Throwable = if (e !is ApiException) e else if (coded && e.statusCode in listOf(CommonStatusCodes.INTERNAL_ERROR, CommonStatusCodes.DEVELOPER_ERROR)) Unfit() else UserError(when (e.statusCode) {
-        CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT -> "Google ne répond pas. Vérifie la connexion Internet."
-        CommonStatusCodes.CANCELED -> "L'association a été annulée."
-        CommonStatusCodes.DEVELOPER_ERROR -> "Google ne reconnaît pas cette copie de Séance. Installe la version officielle."
-        else -> "Google a refusé la connexion (${e.statusCode})."
+        CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT -> tr(R.string.g_offline)
+        CommonStatusCodes.CANCELED -> tr(R.string.g_cancelled)
+        CommonStatusCodes.DEVELOPER_ERROR -> tr(R.string.g_unknown_copy)
+        else -> tr(R.string.g_refused, e.statusCode)
     })
     private fun request(mail: String) = AuthorizationRequest.builder().setRequestedScopes(listOf(Scope(SCOPE))).setAccount(android.accounts.Account(mail, "com.google")).build()
 
@@ -134,13 +134,13 @@ object Cloud {
             var wait = d.optLong("interval", 5)
             while (true) {
                 delay(wait * 1000)
-                if (System.currentTimeMillis() > end) throw UserError("Le code a expiré. Demandes-en un nouveau.")
+                if (System.currentTimeMillis() > end) throw UserError(tr(R.string.g_expired))
                 val t = try {
                     withContext(Dispatchers.IO) { form("https://oauth2.googleapis.com/token", "client_id" to BuildConfig.GOOGLE_ID, "client_secret" to BuildConfig.GOOGLE_SECRET, "device_code" to d.getString("device_code"), "grant_type" to "urn:ietf:params:oauth:grant-type:device_code") }
                 } catch (e: Refused) {
-                    when (e.reason) { "authorization_pending" -> continue; "slow_down" -> { wait += 5; continue }; "access_denied" -> throw UserError("L'accès a été refusé sur la page Google."); else -> throw e }
+                    when (e.reason) { "authorization_pending" -> continue; "slow_down" -> { wait += 5; continue }; "access_denied" -> throw UserError(tr(R.string.g_denied)); else -> throw e }
                 } catch (e: java.io.IOException) { continue }
-                if (SCOPE !in t.optString("scope")) throw UserError("L'accès aux fichiers de Séance n'a pas été coché sur la page Google. Recommence en l'autorisant.")
+                if (SCOPE !in t.optString("scope")) throw UserError(tr(R.string.g_unticked))
                 Repo.secret("compte", null); Repo.secret("g", t.getString("refresh_token"))
                 linked(t.getString("access_token"), (t.getLong("expires_in") - 60) * 1000)
                 return
@@ -157,8 +157,8 @@ object Cloud {
 
     private suspend fun link(r: AuthorizationResult) {
         val t = r.accessToken
-        if (t == null || chosen.isEmpty()) throw UserError("Google n'a pas donné l'accès. Recommence.")
-        if (SCOPE !in r.grantedScopes) throw UserError("L'accès aux fichiers de Séance n'a pas été accepté. Recommence en l'autorisant.")
+        if (t == null || chosen.isEmpty()) throw UserError(tr(R.string.g_no_access))
+        if (SCOPE !in r.grantedScopes) throw UserError(tr(R.string.g_not_accepted))
         // Retenu sur l'appareil seulement, pour garder le même compte quand il y en a plusieurs.
         Repo.secret("g", null); Repo.secret("compte", chosen)
         linked(t, KEEP)
@@ -170,14 +170,14 @@ object Cloud {
         access?.let { if (System.currentTimeMillis() < it.second) return it.first }
         Repo.secret("g")?.let { g ->
             val t = try { withContext(Dispatchers.IO) { form("https://oauth2.googleapis.com/token", "client_id" to BuildConfig.GOOGLE_ID, "client_secret" to BuildConfig.GOOGLE_SECRET, "refresh_token" to g, "grant_type" to "refresh_token") } }
-            catch (e: Refused) { if (e.reason == "invalid_grant") { Repo.secret("g", null); state.value = State(); throw UserError("Google a retiré l'accès. Associe de nouveau cet appareil.") }; throw e }
+            catch (e: Refused) { if (e.reason == "invalid_grant") { Repo.secret("g", null); state.value = State(); throw UserError(tr(R.string.g_withdrawn)) }; throw e }
             access = t.getString("access_token") to System.currentTimeMillis() + (t.getLong("expires_in") - 60) * 1000
             return access!!.first
         }
-        val mail = Repo.secret("compte") ?: throw UserError("Cet appareil n'est plus associé.")
-        val r = try { google { client.authorize(request(mail)) } } catch (e: Unfit) { throw UserError("Les services Google de cet appareil ne répondent pas correctement. Réessaie plus tard.") }
+        val mail = Repo.secret("compte") ?: throw UserError(tr(R.string.g_unlinked))
+        val r = try { google { client.authorize(request(mail)) } } catch (e: Unfit) { throw UserError(tr(R.string.g_unfit)) }
         val t = r.accessToken
-        if (r.hasResolution() || t == null) { Repo.secret("compte", null); state.value = State(); throw UserError("Google a retiré l'accès. Associe de nouveau cet appareil.") }
+        if (r.hasResolution() || t == null) { Repo.secret("compte", null); state.value = State(); throw UserError(tr(R.string.g_withdrawn)) }
         access = t to System.currentTimeMillis() + KEEP
         return t
     }

@@ -18,7 +18,14 @@ private val SEP = Regex("^[\\s]*[#=*_~•─━▬▼►★-]{3,}.*")
 val Item.isTitle get() = kind == LIVE && SEP.matches(name)
 fun Item.titleText() = name.trim { !it.isLetterOrDigit() }.ifEmpty { name }
 
-data class Cat(val id: String, val name: String)
+data class Cat(val id: String, val name: String) {
+    /** Nom affiché : [name] sert aussi d'identifiant synchronisé et ne change pas avec la langue. */
+    val label get() = when (name) { MISC -> tr(R.string.misc); UNNAMED -> tr(R.string.no_name); else -> name }
+}
+const val MISC = "Divers"
+const val UNNAMED = "Sans nom"
+private val PLAIN = Regex("^Épisode (\\d+)$")
+fun episodeTitle(s: String) = PLAIN.find(s)?.let { tr(R.string.episode_n, it.groupValues[1]) } ?: s
 data class FilterCat(val kind: Int, val cat: Cat, val hidden: Boolean)
 /** Intro d'une saison, en millisecondes. */
 data class Intro(val start: Long, val end: Long)

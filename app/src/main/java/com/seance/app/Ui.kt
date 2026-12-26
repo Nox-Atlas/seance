@@ -39,6 +39,8 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.transformations
@@ -111,7 +113,9 @@ fun Modifier.press(key: String? = null, radius: Dp = 6.dp, zoom: Float = 1.07f, 
 
 @Composable
 fun T(text: String, size: TextUnit = 16.sp, color: Color = Color.White, weight: FontWeight = FontWeight.Normal, lines: Int = Int.MAX_VALUE, modifier: Modifier = Modifier, align: TextAlign? = null) =
-    Text(text, modifier, color, size, fontWeight = weight, maxLines = lines, overflow = TextOverflow.Ellipsis, lineHeight = size * 1.25f, textAlign = align)
+    Text(text, modifier, color, size, fontWeight = weight, maxLines = lines, overflow = TextOverflow.Ellipsis, lineHeight = size * 1.25f, textAlign = align ?: if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left, style = Mixed)
+/** Chaque texte suit le sens de sa propre langue, quelle que soit celle de l'app. */
+private val Mixed = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
 
 @Composable
 fun Art(url: String, name: String, modifier: Modifier, scale: ContentScale = ContentScale.Crop) {
@@ -164,7 +168,7 @@ fun Message(title: String, text: String, modifier: Modifier = Modifier, action: 
     }
 }
 
-/** Image de fond d'une fiche : à droite, fondue vers le texte. */
+/** Image de fond d'une fiche : du côté opposé au texte, fondue vers lui. */
 @Composable
 fun Backdrop(url: String, fallback: String, modifier: Modifier) {
     val src = url.ifEmpty { fallback }
@@ -172,7 +176,8 @@ fun Backdrop(url: String, fallback: String, modifier: Modifier) {
         // Sur TV, le fondu est calculé une fois dans l'image au lieu d'être redessiné à chaque trame.
         if (src.isNotEmpty()) {
             val c = LocalContext.current
-            val req = remember(src) { ImageRequest.Builder(c).data(src).size(1280, 720).scale(Scale.FILL).transformations(Fade(url.isEmpty())).build() }
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            val req = remember(src, rtl) { ImageRequest.Builder(c).data(src).size(1280, 720).scale(Scale.FILL).transformations(Fade(url.isEmpty(), rtl)).build() }
             AsyncImage(req, null, modifier, contentScale = ContentScale.FillBounds)
         }
         return
@@ -181,15 +186,16 @@ fun Backdrop(url: String, fallback: String, modifier: Modifier) {
         if (src.isNotEmpty()) AsyncImage(src, null, Modifier.fillMaxHeight().fillMaxWidth(if (url.isEmpty()) .5f else .82f).align(Alignment.CenterEnd), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
         Box(Modifier.fillMaxSize().drawWithContent {
             val x0 = size.width * (if (url.isEmpty()) .5f else .18f)
-            drawRect(Brush.horizontalGradient(listOf(Bg, Bg.copy(alpha = .72f), Color.Transparent), x0 - 2, x0 + size.width * .5f))
+            fun at(x: Float) = if (layoutDirection == LayoutDirection.Rtl) size.width - x else x
+            drawRect(Brush.horizontalGradient(listOf(Bg, Bg.copy(alpha = .72f), Color.Transparent), at(x0 - 2), at(x0 + size.width * .5f)))
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, Bg), size.height * .55f, size.height))
         })
     }
 }
 
 /** Compose l'image de fond et ses dégradés dans un seul bitmap opaque. */
-private class Fade(private val half: Boolean) : Transformation() {
-    override val cacheKey = "fade2-$half"
+private class Fade(private val half: Boolean, private val rtl: Boolean) : Transformation() {
+    override val cacheKey = "fade2-$half-$rtl"
     override suspend fun transform(input: Bitmap, size: coil3.size.Size): Bitmap {
         val w = 1280; val h = 480
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -198,13 +204,13 @@ private class Fade(private val half: Boolean) : Transformation() {
         c.drawColor(bg)
         val x = w * (if (half) .5f else .18f)
         val k = maxOf((w - x) / input.width, h.toFloat() / input.height)
-        val m = Matrix().apply { setScale(k, k); postTranslate(x + (w - x - input.width * k) / 2, 0f) }
-        c.save(); c.clipRect(x, 0f, w.toFloat(), h.toFloat())
+        val m = Matrix().apply { setScale(k, k); postTranslate((if (rtl) 0f else x) + (w - x - input.width * k) / 2, 0f) }
+        c.save(); if (rtl) c.clipRect(0f, 0f, w - x, h.toFloat()) else c.clipRect(x, 0f, w.toFloat(), h.toFloat())
         c.drawBitmap(input, m, Paint(Paint.FILTER_BITMAP_FLAG)); c.restore()
         val p = Paint(Paint.DITHER_FLAG)
         val clear = bg and 0xFFFFFF
-        p.shader = LinearGradient(x, 0f, x + w * .5f, 0f, intArrayOf(bg, clear or (0xB8 shl 24), clear), null, Shader.TileMode.CLAMP)
-        c.drawRect(x - 1, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = LinearGradient(if (rtl) w - x else x, 0f, if (rtl) w * .5f - x else x + w * .5f, 0f, intArrayOf(bg, clear or (0xB8 shl 24), clear), null, Shader.TileMode.CLAMP)
+        if (rtl) c.drawRect(0f, 0f, w - x + 1, h.toFloat(), p) else c.drawRect(x - 1, 0f, w.toFloat(), h.toFloat(), p)
         p.shader = LinearGradient(0f, h * .55f, 0f, h.toFloat(), clear, bg, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
         return out.copy(Bitmap.Config.HARDWARE, false) ?: out

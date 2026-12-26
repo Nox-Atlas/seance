@@ -1,0 +1,2 @@
+Interface in English, French and Arabic, with a right-to-left layout for Arabic.
+Language choice in Settings on Android 13 or later.

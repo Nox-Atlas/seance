@@ -32,7 +32,7 @@ fun LoginScreen() {
     LaunchedEffect(Unit) { entry.default("xt") }
     fun go() {
         if (busy) return
-        if (if (m3u) link.isBlank() else server.isBlank() || user.isBlank() || pass.isBlank()) { error = "Remplis tous les champs."; return }
+        if (if (m3u) link.isBlank() else server.isBlank() || user.isBlank() || pass.isBlank()) { error = tr(R.string.fill_all); return }
         busy = true; error = null
         Repo.scope.launch {
             error = Repo.login(server, user, pass, if (m3u) link else "")
@@ -45,19 +45,19 @@ fun LoginScreen() {
         Arrangement.spacedBy(if (tv) 8.dp else 14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
         T("Séance", if (tv) 30.sp else 44.sp, weight = FontWeight.ExtraBold)
-        T("Connecte ton abonnement. Tes identifiants restent chiffrés sur cet appareil.", if (tv) 13.sp else 16.sp, Sub)
-        Row(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(8.dp)) { Chip("Xtream Codes", !m3u, "xt") { m3u = false }; Chip("Lien M3U", m3u, "m3") { m3u = true } }
+        T(tr(R.string.login_intro), if (tv) 13.sp else 16.sp, Sub)
+        Row(Modifier.padding(vertical = 4.dp), Arrangement.spacedBy(8.dp)) { Chip("Xtream Codes", !m3u, "xt") { m3u = false }; Chip(tr(R.string.m3u_link), m3u, "m3") { m3u = true } }
         val w = Modifier.widthIn(max = 460.dp).fillMaxWidth()
-        if (m3u) Field(link, { link = it }, "Lien de la liste", w, KeyboardType.Uri, action = ImeAction.Go) { go() }
+        if (m3u) Field(link, { link = it }, tr(R.string.playlist_link), w, KeyboardType.Uri, action = ImeAction.Go) { go() }
         else {
-            Field(server, { server = it }, "Serveur (http://adresse:port)", w, KeyboardType.Uri)
-            Field(user, { user = it }, "Identifiant", w)
-            Field(pass, { pass = it }, "Mot de passe", w, KeyboardType.Password, !show, ImeAction.Go) { go() }
+            Field(server, { server = it }, tr(R.string.server_hint), w, KeyboardType.Uri)
+            Field(user, { user = it }, tr(R.string.username), w)
+            Field(pass, { pass = it }, tr(R.string.password), w, KeyboardType.Password, !show, ImeAction.Go) { go() }
         }
         if (error != null) T(error!!, 15.sp, androidx.compose.ui.graphics.Color(0xFFFF9A9D), modifier = Modifier.widthIn(max = 460.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Btn(if (busy) "Connexion en cours" else "Se connecter", primary = true, key = "go") { go() }
-            if (!m3u) Btn(if (show) "Masquer" else "Afficher le mot de passe", key = "show") { show = !show }
+            Btn(if (busy) tr(R.string.connecting) else tr(R.string.connect), primary = true, key = "go") { go() }
+            if (!m3u) Btn(if (show) tr(R.string.hide) else tr(R.string.show_password), key = "show") { show = !show }
             if (busy) CircularProgressIndicator(Modifier.size(24.dp), Accent, 2.dp)
         }
     }
@@ -74,20 +74,28 @@ fun SettingsScreen() {
     var ask by remember { mutableStateOf(false) }
     LaunchedEffect(rev) { n = Repo.io { listOf(LIVE, MOVIE, SERIES).map { count(it, null) } } }
     Column(Modifier.fillMaxSize().padding(horizontal = side()).padding(top = topPad() + 12.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
-        T("Réglages", 28.sp, weight = FontWeight.ExtraBold)
-        T(if (a?.isM3u == true) "Connexion par lien M3U" else "Connexion Xtream Codes, identifiant ${a?.user.orEmpty()}")
-        T("%,d chaînes, %,d films, %,d séries".format(java.util.Locale.FRANCE, n[0], n[1], n[2]), color = Sub)
+        T(tr(R.string.settings), 28.sp, weight = FontWeight.ExtraBold)
+        T(if (a?.isM3u == true) tr(R.string.connected_m3u) else tr(R.string.connected_xtream, a?.user.orEmpty()))
+        T(tr(R.string.counts, Texts.count(n[0]), Texts.count(n[1]), Texts.count(n[2])), color = Sub)
         val last = remember(sync) { Repo.lastSync }
-        T(sync ?: if (last == 0L) "Catalogue jamais mis à jour en entier" else "Catalogue mis à jour le " + DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT, java.util.Locale.FRANCE).format(Date(last)), color = Sub)
+        T(sync ?: if (last == 0L) tr(R.string.never_updated) else tr(R.string.updated_on, Texts.day(last)), color = Sub)
         if (error != null) T(error!!, color = androidx.compose.ui.graphics.Color(0xFFFF9A9D))
-        Btn("Choisir les pays et catégories", key = "pick") { nav.push(Screen.Filter) }
-        Btn("Addons de streaming", key = "addons") { nav.push(Screen.Addons) }
-        Btn("Synchronisation entre appareils", key = "cloud") { nav.push(Screen.CloudSync) }
-        Btn("Mettre à jour le catalogue", key = "sync") { Repo.sync() }
-        if (!ask) Btn("Se déconnecter", key = "out") { ask = true }
+        Btn(tr(R.string.pick_countries), key = "pick") { nav.push(Screen.Filter) }
+        Btn(tr(R.string.streaming_addons), key = "addons") { nav.push(Screen.Addons) }
+        Btn(tr(R.string.device_sync), key = "cloud") { nav.push(Screen.CloudSync) }
+        Btn(tr(R.string.update_catalogue), key = "sync") { Repo.sync() }
+        if (Texts.selectable) {
+            val c = androidx.compose.ui.platform.LocalContext.current
+            val cur = remember { Texts.chosen(c) }
+            T(tr(R.string.language), 18.sp, weight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("" to tr(R.string.device_language), "en" to "English", "fr" to "Français", "ar" to "العربية").forEach { (tag, name) -> Chip(name, cur == tag, "lang:$tag") { if (cur != tag) Texts.choose(c, tag) } }
+            }
+        }
+        if (!ask) Btn(tr(R.string.log_out), key = "out") { ask = true }
         else {
-            T("Se déconnecter efface de cet appareil le catalogue, tes listes, tes reprises et tes addons, et le dissocie de Google.")
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn("Annuler", key = "no") { ask = false }; Btn("Se déconnecter et effacer", primary = true, key = "yes") { Repo.logout() } }
+            T(tr(R.string.log_out_text))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn(tr(R.string.cancel), key = "no") { ask = false }; Btn(tr(R.string.log_out_confirm), primary = true, key = "yes") { Repo.logout() } }
         }
     }
 }

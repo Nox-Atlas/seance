@@ -2,6 +2,10 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.4.0 (2026-12-26)
+- The interface is now available in English, French and Arabic, with a right-to-left layout for Arabic.
+- Séance follows the device language. On Android 13 or later, another language can be chosen in Settings.
+
 ## 0.3.0 (2026-12-26)
 - Linking now uses the device's Google services: you pick your account, with no code to copy.
 - If those services refuse, as on some TVs, Séance shows a QR code to scan with your phone, with the code next to it.

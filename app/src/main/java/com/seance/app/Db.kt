@@ -190,7 +190,7 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
     }
 
     fun episodes(series: String) = all("SELECT id,season,num,title,ext,url,icon FROM episode WHERE series=? ORDER BY season,num", series) {
-        Episode(it.getString(0), it.getInt(1), it.getInt(2), it.getString(3), it.getString(4), it.getString(5), it.getString(6))
+        Episode(it.getString(0), it.getInt(1), it.getInt(2), episodeTitle(it.getString(3)), it.getString(4), it.getString(5), it.getString(6))
     }
     fun epg(ch: String, now: Long) = all("SELECT s,e,title,descr FROM epg WHERE ch=? AND e>? ORDER BY s LIMIT 6", ch, now.toString()) { Prog(it.getLong(0), it.getLong(1), it.getString(2), it.getString(3)) }
 

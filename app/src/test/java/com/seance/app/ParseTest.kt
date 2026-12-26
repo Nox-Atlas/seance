@@ -6,6 +6,7 @@ import org.kxml2.io.KXmlParser
 import java.io.StringReader
 
 class ParseTest {
+    init { TestTexts.french() }
     private fun items(kind: Int, s: String) = buildList { Parse.items(kind, StringReader(s)) { add(it) } }
     private fun m3u(s: String) = buildList { Parse.m3u(s.reader().buffered()) { add(it) } }
 

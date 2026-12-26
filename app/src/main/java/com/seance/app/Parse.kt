@@ -43,14 +43,14 @@ object Parse {
     )
     // Codes que les fournisseurs n'emploient pas au sens de la norme.
     private val GROUPS = mapOf(
-        "" to "Sans pays", "AR" to "Arabe", "EN" to "Anglais", "UK" to "Royaume-Uni", "KU" to "Kurde", "TS" to "Tennis", "CS" to "Noël", "SR" to "Serbie", "BH" to "Bosnie", "BN" to "Bengali",
-        "ASIA" to "Asie", "AFR" to "Afrique", "LA" to "Amérique latine", "MYS" to "Malaisie", "NORD" to "Pays nordiques", "PT/BR" to "Portugal et Brésil",
+        "" to R.string.c_none, "AR" to R.string.c_ar, "EN" to R.string.c_en, "UK" to R.string.c_uk, "KU" to R.string.c_ku, "TS" to R.string.c_ts, "CS" to R.string.c_cs, "SR" to R.string.c_sr, "BH" to R.string.c_bh, "BN" to R.string.c_bn,
+        "ASIA" to R.string.c_asia, "AFR" to R.string.c_afr, "LA" to R.string.c_la, "MYS" to R.string.c_mys, "NORD" to R.string.c_nord, "PT/BR" to R.string.c_ptbr,
     )
     /** Pays ou langue annoncé par le nom d'une catégorie ; vide s'il n'y en a pas. */
     fun group(cat: String): String = PREFIX.find(cat)?.groupValues?.get(1)
         ?: WORDS[cat.trim().substringBefore(' ').uppercase()]
         ?: if (cat.any { it in '\u0600'..'\u06FF' }) "AR" else ""
-    fun groupName(g: String): String = GROUPS[g] ?: if (g.length == 2) java.util.Locale("", g).getDisplayCountry(java.util.Locale.FRENCH).ifEmpty { g } else g
+    fun groupName(g: String): String = GROUPS[g]?.let { tr(it) } ?: if (g.length == 2) java.util.Locale("", g).getDisplayCountry(java.util.Locale.getDefault()).ifEmpty { g } else g
 
     fun year(s: String): String = Regex("(19|20)\\d{2}").find(s)?.value ?: ""
 
@@ -92,7 +92,7 @@ object Parse {
                 j.endObject()
             }
             JsonToken.NULL -> Unit
-            else -> throw java.io.IOException("Réponse illisible")
+            else -> throw UserError(tr(R.string.unreadable))
         }
     }
 
@@ -100,7 +100,7 @@ object Parse {
         val out = ArrayList<Cat>()
         each(r, setOf("category_id", "category_name")) { m ->
             val id = m["category_id"] ?: return@each
-            out += Cat(id, m["category_name"]?.trim().orEmpty().ifEmpty { "Sans nom" })
+            out += Cat(id, m["category_name"]?.trim().orEmpty().ifEmpty { UNNAMED })
         }
         return out
     }
@@ -140,7 +140,7 @@ object Parse {
         backdrop = i.s("backdrop_path"), cast = i.s("cast", "actors"),
     )
 
-    fun minutes(m: Long) = if (m >= 60) "${m / 60} h ${(m % 60).toString().padStart(2, '0')}" else "$m min"
+    fun minutes(m: Long) = if (m >= 60) tr(R.string.hours_minutes, m / 60, (m % 60).toString().padStart(2, '0')) else tr(R.string.minutes, m)
 
     fun movieInfo(s: String): Info = common(JSONObject(s).optJSONObject("info") ?: JSONObject())
 
@@ -155,7 +155,7 @@ object Parse {
                 val inf = e.optJSONObject("info") ?: JSONObject()
                 val n = e.s("episode_num").toIntOrNull() ?: (k + 1)
                 val season = e.s("season").toIntOrNull() ?: seasonKey ?: 1
-                eps += Episode(id, season, n, e.s("title").ifEmpty { "Épisode $n" }, e.s("container_extension").ifEmpty { "mp4" }, "", inf.s("movie_image", "cover_big"), inf.s("plot"))
+                eps += Episode(id, season, n, e.s("title").ifEmpty { tr(R.string.episode_n, n) }, e.s("container_extension").ifEmpty { "mp4" }, "", inf.s("movie_image", "cover_big"), inf.s("plot"))
             }
         }
         when (val e = o.opt("episodes")) {
@@ -194,7 +194,7 @@ object Parse {
             if (line.isEmpty()) return@forEachLine
             if (first) {
                 first = false
-                if (!line.startsWith("#EXT")) throw java.io.IOException("Ce lien ne renvoie pas une liste M3U")
+                if (!line.startsWith("#EXT")) throw UserError(tr(R.string.not_m3u))
             }
             when {
                 line.startsWith("#EXTM3U") -> epg = (attr(line, "url-tvg").ifEmpty { attr(line, "x-tvg-url") }).substringBefore(',')
@@ -203,7 +203,7 @@ object Parse {
                 line.startsWith("#") -> Unit
                 else -> head?.let { h ->
                     val name = title(h).ifEmpty { attr(h, "tvg-name") }
-                    if (name.isNotEmpty()) f(M3uEntry(name, attr(h, "group-title").ifEmpty { group }.ifEmpty { "Divers" }, attr(h, "tvg-logo"), attr(h, "tvg-id"), line))
+                    if (name.isNotEmpty()) f(M3uEntry(name, attr(h, "group-title").ifEmpty { group }.ifEmpty { MISC }, attr(h, "tvg-logo"), attr(h, "tvg-id"), line))
                     head = null
                 }
             }

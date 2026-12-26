@@ -6,6 +6,8 @@ Lecteur vidéo pour tablette Android et Android TV : IPTV d'un côté, streaming
 
 **Séance ne fournit aucun contenu, aucune liste et aucun addon.** Chacun y utilise ses propres sources et doit avoir le droit de les regarder.
 
+L'interface existe en français, en anglais et en arabe, avec un affichage de droite à gauche pour l'arabe.
+
 ![Section Streaming](docs/captures/accueil-streaming.jpg)
 
 | Fiche | Grille |

@@ -39,7 +39,7 @@ import java.util.Date
 import java.util.Locale
 
 private const val FAV = "#fav"
-private val HM = SimpleDateFormat("HH:mm", Locale.FRANCE)
+private val HM = SimpleDateFormat("HH:mm", Locale.ROOT)
 
 private class LiveData {
     var cats by mutableStateOf<List<Cat>>(emptyList())
@@ -126,18 +126,19 @@ fun LiveScreen(initial: Item?) {
         val pw = if (wide) min(maxWidth - listW - side(), (maxHeight - top - (if (tv) 130.dp else 190.dp)) * 16f / 9f) else maxWidth
         val ph = pw * 9f / 16f
         val p = d.pager
+        val ahead = keyAhead(); val behind = keyBehind()
         if (!nav.full && p != null) {
             Column(Modifier.padding(top = if (wide) top else top + ph).then(if (wide) Modifier.width(listW) else Modifier.fillMaxWidth()).fillMaxHeight()) {
                 LazyRow(Modifier.focusRestorer(), chips, contentPadding = PaddingValues(start = if (tv) side() else 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Chip("Toutes", d.cat == null, "c:all") { d.cat = null } }
-                    item { Chip("Favoris", d.cat == FAV, "c:fav") { d.cat = FAV } }
-                    item { Chip("Choisir les catégories", false, "c:pick") { nav.push(Screen.Filter) } }
-                    items(d.cats.size, { d.cats[it].id }) { k -> Chip(d.cats[k].name, d.cat == d.cats[k].id, "c:${d.cats[k].id}") { d.cat = d.cats[k].id } }
+                    item { Chip(tr(R.string.all_channels), d.cat == null, "c:all") { d.cat = null } }
+                    item { Chip(tr(R.string.favourites), d.cat == FAV, "c:fav") { d.cat = FAV } }
+                    item { Chip(tr(R.string.pick_categories), false, "c:pick") { nav.push(Screen.Filter) } }
+                    items(d.cats.size, { d.cats[it].id }) { k -> Chip(d.cats[k].label, d.cat == d.cats[k].id, "c:${d.cats[k].id}") { d.cat = d.cats[k].id } }
                 }
-                if (p.count == 0) T(sync ?: if (d.cat == FAV) "Ajoute une chaîne aux favoris avec le cœur." else "Aucune chaîne dans les catégories cochées.", 15.sp, Sub, modifier = Modifier.padding(24.dp))
+                if (p.count == 0) T(sync ?: if (d.cat == FAV) tr(R.string.fav_empty) else tr(R.string.no_channels), 15.sp, Sub, modifier = Modifier.padding(24.dp))
                 LazyColumn(Modifier.fillMaxSize().onPreviewKeyEvent { k ->
                     // Le cœur n'est pas à hauteur de la ligne : sans cela, la touche droite part vers le menu.
-                    if (!tv || k.key != Key.DirectionRight) false else { if (k.type == KeyEventType.KeyDown && d.cur != null) { from = entry.last; entry.pending = "fav" }; true }
+                    if (!tv || k.key != ahead) false else { if (k.type == KeyEventType.KeyDown && d.cur != null) { from = entry.last; entry.pending = "fav" }; true }
                 }, list, PaddingValues(start = if (tv) side() - 8.dp else 12.dp, end = 12.dp, top = 6.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(p.count, contentType = { 0 }) { k ->
                         val c = p.item(k)
@@ -149,7 +150,7 @@ fun LiveScreen(initial: Item?) {
                 }
             }
             if (wide) Column(Modifier.offset(listW, top + ph + 14.dp).width(pw).onPreviewKeyEvent { k ->
-                if (!tv || k.key != Key.DirectionLeft || from == null || p == null || p.count == 0) false else { if (k.type == KeyEventType.KeyDown) entry.pending = "ch:${(from!!.substringAfter(':').toIntOrNull() ?: 0).coerceAtMost(p.count - 1)}"; true }
+                if (!tv || k.key != behind || from == null || p == null || p.count == 0) false else { if (k.type == KeyEventType.KeyDown) entry.pending = "ch:${(from!!.substringAfter(':').toIntOrNull() ?: 0).coerceAtMost(p.count - 1)}"; true }
             }, Arrangement.spacedBy(6.dp)) { d.cur?.let { NowPanel(it, fav) { scope.launch { fav = Repo.toggleFav(it) } } } }
         }
         val screen = if (nav.full) Modifier.fillMaxSize() else Modifier.offset(if (wide) listW else 0.dp, top).size(pw, ph).clip(RoundedCornerShape(if (wide) 12.dp else 0.dp))
@@ -171,7 +172,7 @@ fun LiveScreen(initial: Item?) {
                 }.focusable())
                 .pointerInput(Unit) { detectTapGestures { if (d.cur != null) { if (!nav.full) nav.full = true else if (osdOn) osdOn = false else osd++ } } },
         ) {
-            if (d.cur == null) T("Choisis une chaîne", 16.sp, Sub, modifier = Modifier.align(Alignment.Center))
+            if (d.cur == null) T(tr(R.string.pick_channel), 16.sp, Sub, modifier = Modifier.align(Alignment.Center))
             else {
                 Surface(e, Modifier.fillMaxSize())
                 if (e.error != null) { if (nav.full) Failure(e.error!!, { e.retry() }) { leaveFull() } else Box(Modifier.fillMaxSize().background(Bg).padding(20.dp), Alignment.Center) { T(e.error!!, 15.sp) } }
@@ -179,8 +180,8 @@ fun LiveScreen(initial: Item?) {
             }
             if (nav.full && (osdOn || e.loading) && !menu) d.cur?.let { c ->
                 if (!tv) Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(24.dp), Arrangement.SpaceBetween) {
-                    RoundBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour à la liste") { leaveFull() }
-                    RoundBtn(Ico.Subtitles, "Audio et sous-titres") { menu = true }
+                    RoundBtn(Icons.AutoMirrored.Rounded.ArrowBack, tr(R.string.back_to_list)) { leaveFull() }
+                    RoundBtn(Ico.Subtitles, tr(R.string.audio_subtitles)) { menu = true }
                 }
                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color(0xCC141112)).padding(side(), 18.dp), Arrangement.spacedBy(6.dp)) { NowPanel(c, fav, null); if (!e.loading && e.quality.isNotEmpty()) T(e.quality, if (tv) 12.sp else 14.sp, Sub, lines = 1) }
             }
@@ -220,9 +221,9 @@ private fun NowPanel(c: Item, fav: Boolean, onFav: (() -> Unit)?) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
             T(now?.title ?: c.name, if (tv) 19.sp else 26.sp, weight = FontWeight.Bold, lines = 1)
-            T(if (now != null) "${c.name}, ${HM.format(Date(now.start))} à ${HM.format(Date(now.end))}" else if (next.isEmpty()) "Programme non fourni pour cette chaîne" else "À suivre", if (tv) 12.sp else 15.sp, Sub, lines = 1)
+            T(if (now != null) tr(R.string.from_to, c.name, HM.format(Date(now.start)), HM.format(Date(now.end))) else if (next.isEmpty()) tr(R.string.no_programme) else tr(R.string.up_next), if (tv) 12.sp else 15.sp, Sub, lines = 1)
         }
-        if (onFav != null) RoundBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (fav) "Retirer des favoris" else "Ajouter aux favoris", "fav", onFav)
+        if (onFav != null) RoundBtn(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (fav) tr(R.string.fav_remove) else tr(R.string.fav_add), "fav", onFav)
     }
     if (now != null) { Bar(now.done()); if (now.desc.isNotEmpty() && onFav != null) T(now.desc, if (tv) 12.sp else 15.sp, lines = 2) }
     next.forEach { n -> T("${HM.format(Date(n.start))}  ${n.title}", if (tv) 12.sp else 15.sp, Sub, lines = 1) }

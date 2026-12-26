@@ -56,9 +56,9 @@ class SeanceApp : Application(), SingletonImageLoader.Factory {
 fun isTv(c: android.content.Context) = c.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
     (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
 
-enum class Tab(val label: String, val icon: ImageVector? = null) {
-    Home("Accueil"), Live("Direct"), Guide("Guide"), Movies("Films"), Series("Séries"), Streaming("Streaming"), Mine("Ma liste"),
-    Search("Rechercher", Icons.Rounded.Search), Settings("Réglages", Icons.Rounded.Settings)
+enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: ImageVector? = null) {
+    Home(R.string.tab_home), Live(R.string.live), Guide(R.string.tab_guide), Movies(R.string.movies), Series(R.string.series), Streaming(R.string.tab_streaming), Mine(R.string.my_list),
+    Search(R.string.search, Icons.Rounded.Search), Settings(R.string.settings, Icons.Rounded.Settings)
 }
 
 sealed interface Screen {
@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(null)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(0), androidx.activity.SystemBarStyle.dark(0))
         val tv = isTv(this)
+        Repo.checkLanguage()
         setContent {
             MaterialTheme(darkColorScheme(primary = Accent, background = Bg, surface = Surf, onPrimary = Color.White)) {
                 CompositionLocalProvider(LocalTv provides tv) { Root(tv && !spoken, ::immersive) }
@@ -182,6 +183,9 @@ private fun TopBar(cur: Tab) {
     val nav = LocalNav.current
     val tv = LocalTv.current
     val sync by Repo.syncing.collectAsStateWithLifecycle()
+    // De droite à gauche, Android choisit au démarrage l'élément le plus à gauche, donc Réglages au lieu d'Accueil.
+    val entry = LocalEntry.current
+    remember(entry) { if (tv && cur == Tab.Home && Texts.rtl) entry.default("tab:0") }
     Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Bg.copy(alpha = .92f), Bg.copy(alpha = 0f)))).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(barHeight()).padding(horizontal = side() - 10.dp), verticalAlignment = Alignment.CenterVertically) {
             T("Séance", if (tv) 18.sp else 24.sp, weight = FontWeight.ExtraBold, lines = 1, modifier = Modifier.padding(start = 10.dp, end = if (tv) 18.dp else 22.dp))
@@ -189,9 +193,9 @@ private fun TopBar(cur: Tab) {
                 items(Tab.entries.size) { k ->
                     val t = Tab.entries[k]
                     Column(Modifier.press("tab:$k", 8.dp, 1f) { nav.tab(t) }.height(if (tv) 36.dp else 48.dp).padding(horizontal = 12.dp).width(IntrinsicSize.Max), Arrangement.Center, Alignment.CenterHorizontally) {
-                        if (t.icon != null) Icon(t.icon, t.label, tint = if (t == cur) Accent else Color.White, modifier = Modifier.size(if (tv) 20.dp else 26.dp))
+                        if (t.icon != null) Icon(t.icon, tr(t.label), tint = if (t == cur) Accent else Color.White, modifier = Modifier.size(if (tv) 20.dp else 26.dp))
                         else {
-                            T(t.label, if (tv) 14.sp else 16.sp, weight = if (t == cur) FontWeight.Bold else FontWeight.Normal, lines = 1)
+                            T(tr(t.label), if (tv) 14.sp else 16.sp, weight = if (t == cur) FontWeight.Bold else FontWeight.Normal, lines = 1)
                             Box(Modifier.padding(top = 3.dp).height(3.dp).fillMaxWidth().background(if (t == cur) Accent else Color.Transparent))
                         }
                     }

@@ -120,7 +120,7 @@ object Proto {
         fun links(vararg c: String) = o.optJSONArray("links").objects().filter { it.s("category").lowercase() in c }.map { it.s("name") }
         val vids = o.optJSONArray("videos").objects().filter { v -> v.s("id").isNotEmpty() && (millis(v.s("released")) ?: 0) <= now }.mapIndexed { k, v ->
             val season = v.s("season").toIntOrNull(); val num = v.s("episode").toIntOrNull() ?: v.s("number").toIntOrNull()
-            Video(v.s("id"), v.s("title").ifEmpty { v.s("name") }.ifEmpty { "Épisode ${num ?: (k + 1)}" }, season ?: -1, num ?: (k + 1), web(v.s("thumbnail")), v.s("overview").ifEmpty { v.s("description") }, v.optJSONArray("streams").objects().mapNotNull { stream(it, addon) })
+            Video(v.s("id"), v.s("title").ifEmpty { v.s("name") }.ifEmpty { tr(R.string.episode_n, num ?: (k + 1)) }, season ?: -1, num ?: (k + 1), web(v.s("thumbnail")), v.s("overview").ifEmpty { v.s("description") }, v.optJSONArray("streams").objects().mapNotNull { stream(it, addon) })
         }.let { l -> if (l.all { it.season < 0 }) l else l.sortedWith(compareBy({ if (it.season <= 0) Int.MAX_VALUE else it.season }, { it.num })) }
         return Meta(
             type, id, name, web(o.s("poster")), o.s("posterShape"), web(o.s("background")), o.s("description"), o.s("releaseInfo").ifEmpty { o.s("year") }, o.s("imdbRating"),
@@ -131,7 +131,7 @@ object Proto {
     fun metas(text: String, addon: String): List<Meta> = JSONObject(text).optJSONArray("metas").objects().mapNotNull { meta(it, addon) }.distinctBy { it.id }
     fun oneMeta(text: String, addon: String): Meta? = JSONObject(text).optJSONObject("meta")?.let { meta(it, addon) }
 
-    fun typeName(t: String) = when (t) { "movie" -> "Films"; "series" -> "Séries"; "channel" -> "Chaînes web"; "tv" -> "TV"; "anime" -> "Animés"; else -> t.replaceFirstChar { it.uppercase() } }
+    fun typeName(t: String) = when (t) { "movie" -> tr(R.string.movies); "series" -> tr(R.string.series); "channel" -> tr(R.string.web_channels); "tv" -> tr(R.string.tv); "anime" -> tr(R.string.anime); else -> t.replaceFirstChar { it.uppercase() } }
 
     fun plays(m: Meta): List<Play> =
         if (m.videos.isEmpty() || m.type == "movie" || m.type == "tv") listOf(Play(ADDON, m.main.ifEmpty { m.id }, m.name, m.year, m.poster, m.type, series = m.key))

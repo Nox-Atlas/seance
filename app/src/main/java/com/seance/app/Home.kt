@@ -110,23 +110,23 @@ fun HomeScreen() {
         val atTop = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
         d.resumes = Repo.io { resumes() }
         val mine = Repo.io { favs(MOVIE) + favs(SERIES) }
-        val live = listOf(Shelf("lr", "Chaînes récentes", Repo.seenChannels()), Shelf("lf", "Chaînes favorites", Repo.io { favs(LIVE) })).filter { it.items.isNotEmpty() }
+        val live = listOf(Shelf("lr", tr(R.string.recent_channels), Repo.seenChannels()), Shelf("lf", tr(R.string.favourite_channels), Repo.io { favs(LIVE) })).filter { it.items.isNotEmpty() }
         if (d.rev != rev || d.shelves.isEmpty()) {
             if (d.hero?.let { h -> Repo.io { isHidden(h) } } == true) { d.hero = null; d.info = null }
             d.shelves = Repo.io {
                 buildList {
-                    add(Shelf("m", "Films ajoutés récemment", recent(MOVIE, 24)))
-                    add(Shelf("s", "Séries mises à jour", recent(SERIES, 24)))
+                    add(Shelf("m", tr(R.string.recent_movies), recent(MOVIE, 24)))
+                    add(Shelf("s", tr(R.string.recent_series), recent(SERIES, 24)))
                     val mc = cats(MOVIE).take(8); val sc = cats(SERIES).take(6)
                     for (k in 0 until maxOf(mc.size, sc.size)) {
-                        mc.getOrNull(k)?.let { add(Shelf("m" + it.id, it.name, page(MOVIE, it.id, 0, 20))) }
-                        sc.getOrNull(k)?.let { add(Shelf("s" + it.id, "Séries : " + it.name, page(SERIES, it.id, 0, 20))) }
+                        mc.getOrNull(k)?.let { add(Shelf("m" + it.id, it.label, page(MOVIE, it.id, 0, 20))) }
+                        sc.getOrNull(k)?.let { add(Shelf("s" + it.id, tr(R.string.titled, tr(R.string.series), it.label), page(SERIES, it.id, 0, 20))) }
                     }
                 }.filter { it.items.isNotEmpty() }
             }
             d.rev = rev
         }
-        d.shelves = live + (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", "Ma liste", mine))) + d.shelves.filter { it.id !in setOf("mine", "lr", "lf") }
+        d.shelves = live + (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", tr(R.string.my_list), mine))) + d.shelves.filter { it.id !in setOf("mine", "lr", "lf") }
         if (d.hero == null) d.hero = (d.shelves.firstOrNull { it.id == "m" } ?: d.shelves.firstOrNull { it.items.first().kind != LIVE })?.items?.firstOrNull()
         d.loaded = true
         // Un rayon ajouté en tête resterait caché au-dessus de l'écran.
@@ -142,9 +142,9 @@ fun HomeScreen() {
 
     if (d.loaded && d.shelves.isEmpty() && d.resumes.isEmpty()) {
         when {
-            sync != null -> Message("Préparation de ton catalogue", sync!! + ". Cela ne se fait en entier que la première fois.")
-            error != null -> Message("Catalogue non chargé", error!!) { Btn("Réessayer", key = "retry", primary = true) { Repo.sync() } }
-            else -> Message("Pas de films ni de séries", "Tes chaînes sont dans l'onglet Direct. Si tu as décoché des catégories, tu peux les recocher dans Réglages.")
+            sync != null -> Message(tr(R.string.preparing), tr(R.string.preparing_text, sync!!))
+            error != null -> Message(tr(R.string.catalogue_failed), error!!) { Btn(tr(R.string.retry), key = "retry", primary = true) { Repo.sync() } }
+            else -> Message(tr(R.string.no_vod), tr(R.string.no_vod_text))
         }
         return
     }
@@ -155,7 +155,7 @@ fun HomeScreen() {
             if (header != null) item("hero", "hero") { header() }
             if (d.resumes.isNotEmpty()) item("resume", "resume") {
                 Column {
-                    ShelfTitle("Reprendre")
+                    ShelfTitle(tr(R.string.resume))
                     ShelfRow(14.dp, d.resumes.firstOrNull()?.play?.id) {
                         itemsIndexed(d.resumes, { _, r -> "${r.play.kind}:${r.play.id}" }) { k, r ->
                             ResumeCard(r, "r:$k", if (tv) 170.dp else 250.dp, { d.aim(scope) { heroOf(r) } }) { scope.launch { nav.push(resumeScreen(r)) } }
@@ -191,8 +191,8 @@ fun HomeScreen() {
             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = side(), vertical = 12.dp).widthIn(max = 540.dp), Arrangement.spacedBy(14.dp)) {
                 HeroText(h, d.info)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (h.kind == MOVIE) Btn("Lecture", Icons.Rounded.PlayArrow, true) { nav.push(Screen.Watch(Repo.plays(h, d.info ?: Info()), 0)) }
-                    Btn("Voir la fiche", Icons.Rounded.Info, h.kind != MOVIE) { nav.open(h) }
+                    if (h.kind == MOVIE) Btn(tr(R.string.play), Icons.Rounded.PlayArrow, true) { nav.push(Screen.Watch(Repo.plays(h, d.info ?: Info()), 0)) }
+                    Btn(tr(R.string.open_page), Icons.Rounded.Info, h.kind != MOVIE) { nav.open(h) }
                     FavBtn(h)
                 }
             }
@@ -220,14 +220,14 @@ fun FavBtn(i: Item, key: String? = null) {
     val scope = rememberCoroutineScope()
     var on by remember(i) { mutableStateOf(false) }
     LaunchedEffect(i) { on = Repo.io { isFav(i.kind, i.id) } }
-    Btn("Ma liste", if (on) Icons.Rounded.Check else Icons.Rounded.Add, key = key) { scope.launch { on = Repo.toggleFav(i) } }
+    Btn(tr(R.string.my_list), if (on) Icons.Rounded.Check else Icons.Rounded.Add, key = key) { scope.launch { on = Repo.toggleFav(i) } }
 }
 
 @Composable
 fun HeroText(i: Item, info: Info?) {
     val tv = LocalTv.current
     T(i.name, if (tv) 30.sp else 46.sp, weight = FontWeight.ExtraBold, lines = 2)
-    val meta = listOf(when (i.kind) { SERIES -> "Série"; LIVE -> "Direct"; else -> "Film" }, info?.year ?: i.year, info?.duration.orEmpty(), info?.genre.orEmpty(), (info?.rating ?: i.rating).let { if (it.isEmpty()) "" else "$it/10" }).filter { it.isNotEmpty() }
+    val meta = listOf(when (i.kind) { SERIES -> tr(R.string.one_series); LIVE -> tr(R.string.live); else -> tr(R.string.one_movie) }, info?.year ?: i.year, info?.duration.orEmpty(), info?.genre.orEmpty(), (info?.rating ?: i.rating).let { if (it.isEmpty()) "" else "$it/10" }).filter { it.isNotEmpty() }
     T(meta.joinToString("  "), if (tv) 13.sp else 16.sp, weight = FontWeight.SemiBold, lines = 1)
     val plot = info?.plot ?: i.plot
     if (plot.isNotEmpty()) T(plot, if (tv) 13.sp else 17.sp, lines = 3)
@@ -239,13 +239,13 @@ fun ShelfTitle(t: String) = T(t, if (LocalTv.current) 15.sp else 20.sp, weight =
 @Composable
 fun ResumeCard(r: Resume, key: String, w: Dp, onFocus: () -> Unit, onClick: () -> Unit) {
     val tv = LocalTv.current
-    val left = "reste " + Parse.minutes(((r.dur - r.pos) / 60_000).coerceAtLeast(1))
+    val left = tr(R.string.time_left, Parse.minutes(((r.dur - r.pos) / 60_000).coerceAtLeast(1)))
     Column(Modifier.width(w)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).press(key, onFocus = if (tv) onFocus else null, onClick = onClick)) {
             Art(r.play.icon, r.play.title, Modifier.fillMaxSize())
             Bar(r.pos.toFloat() / r.dur, Modifier.align(Alignment.BottomCenter))
         }
         T(r.play.title, if (tv) 13.sp else 16.sp, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.padding(top = 8.dp))
-        T(if (r.play.kind != MOVIE && r.play.sub.isNotEmpty()) "${r.play.sub}, $left" else left.replaceFirstChar { it.uppercase() }, if (tv) 12.sp else 14.sp, Sub, lines = 1)
+        T(if (r.play.kind != MOVIE && r.play.sub.isNotEmpty()) tr(R.string.pair, r.play.label, left) else left.replaceFirstChar { it.uppercase() }, if (tv) 12.sp else 14.sp, Sub, lines = 1)
     }
 }
