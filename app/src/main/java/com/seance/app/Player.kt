@@ -62,11 +62,14 @@ private const val AGENT = "Seance/1.0"
 
 @OptIn(UnstableApi::class)
 class Engine(c: Context) {
-    private val web = OkHttpDataSource.Factory(Repo.http).setUserAgent(AGENT)
+    @Volatile private var live = false
+    /** Un fichier muet est abandonné après huit secondes, une fois la réponse commencée ; le direct garde le délai normal. */
+    private val web = OkHttpDataSource.Factory(Repo.http.newBuilder().addNetworkInterceptor { c -> c.proceed(c.request()).also { if (!live) c.connection()?.socket()?.soTimeout = 8000 } }.build()).setUserAgent(AGENT)
+    private val steady = androidx.media3.datasource.DataSource.Factory { web.createDataSource().let { if (live) it else SteadySource(it) } }
     val exo: ExoPlayer = ExoPlayer.Builder(c, DefaultRenderersFactory(c).setEnableDecoderFallback(true))
         // Part tout de suite sur une bonne qualité quand le flux en propose plusieurs.
         .setBandwidthMeter(DefaultBandwidthMeter.Builder(c).setInitialBitrateEstimate(20_000_000).build())
-        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(c, web)))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(c, steady)))
         .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 40_000, 1_500, 3_000).setTargetBufferBytes(if (isTv(c)) 56 shl 20 else 96 shl 20).build())
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true).build()
@@ -88,7 +91,6 @@ class Engine(c: Context) {
         quality = listOf(size, codec, hdr).filter { it.isNotEmpty() }.joinToString("  ")
     }
     private var urls = emptyList<String>()
-    private var live = false
     private var subs = emptyList<Subs>()
     private var addon = false
     private var hls = false

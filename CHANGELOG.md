@@ -2,6 +2,9 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.6.1 (2026-12-27)
+- Fixed: a movie or an episode could stay on loading when resumed, until you skipped forward or back. When the server sends the video too slowly, Séance now replaces the connection by itself and carries on from the same place.
+
 ## 0.6.0 (2026-12-27)
 - An Android TV launcher signed with the same key as Séance can show what you were watching and open it directly at the right place, or open a recent channel.
 - This sharing is read-only and never includes your address, username, password or add-on links. Any other app is refused.

@@ -1,0 +1,2 @@
+Fixed: a movie or an episode could stay on loading when resumed.
+Séance now replaces a connection that is too slow and carries on from the same place.

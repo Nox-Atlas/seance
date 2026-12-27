@@ -2,6 +2,9 @@
 
 [English](CHANGELOG.md)
 
+## 0.6.1 (27/12/2026)
+- Corrigé : un film ou un épisode pouvait rester en chargement à la reprise, jusqu'à ce qu'on avance ou recule. Quand le serveur envoie la vidéo trop lentement, Séance remplace maintenant la connexion toute seule et continue au même endroit.
+
 ## 0.6.0 (27/12/2026)
 - Un lanceur Android TV signé avec la même clé que Séance peut afficher vos reprises et les ouvrir directement au bon endroit, ou ouvrir une chaîne récente.
 - Ce partage est en lecture seule et ne contient jamais l'adresse, l'identifiant, le mot de passe ni les liens d'addons. Toute autre app est refusée.

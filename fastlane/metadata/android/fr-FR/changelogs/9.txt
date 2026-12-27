@@ -1,0 +1,2 @@
+Corrigé : un film ou un épisode pouvait rester en chargement à la reprise.
+Séance remplace maintenant une connexion trop lente et continue au même endroit.
