@@ -1,6 +1,7 @@
 package com.seance.app
 
 import android.app.Application
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.Bundle
@@ -38,6 +39,8 @@ import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path.Companion.toOkioPath
 
 class SeanceApp : Application(), SingletonImageLoader.Factory {
@@ -97,6 +100,21 @@ class Nav {
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
         if (t != Tab.Home) stack += Entry(Screen.Root(t, channel), ++n)
     }
+    /** Ouvre une reprise du lanceur au-dessus de l'accueil ; clé inconnue : l'accueil. */
+    suspend fun resume(key: String) {
+        val e = Repo.io { Share.find(Repo.shared(), key) }
+        val r = e?.resume
+        val s = when {
+            r == null -> null
+            r.play.kind == ADDON -> Screen.StreamDetail(Addons.of(r))
+            // La liste des épisodes peut tarder : passé ce délai, l'épisode part seul.
+            else -> Repo.scope.async { resumeScreen(r) }.let { withTimeoutOrNull(6000) { it.await() } } ?: Screen.Watch(listOf(r.play), 0)
+        }
+        tab(Tab.Home)
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        stack.last().let { it.pending = it.last }
+        if (s != null) push(s) else e?.channel?.let(::open)
+    }
     fun open(i: Item) { if (i.kind == LIVE) tab(Tab.Live, i) else push(Screen.Detail(i)) }
 }
 val LocalNav = staticCompositionLocalOf<Nav> { error("sans navigation") }
@@ -107,13 +125,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(0), androidx.activity.SystemBarStyle.dark(0))
         val tv = isTv(this)
         Repo.checkLanguage()
+        if (savedInstanceState == null) ask(intent)
         setContent {
             MaterialTheme(darkColorScheme(primary = Accent, background = Bg, surface = Surf, onPrimary = Color.White)) {
-                CompositionLocalProvider(LocalTv provides tv) { Root(tv && !spoken, ::immersive) }
+                CompositionLocalProvider(LocalTv provides tv) { Root(tv && !spoken, asked, { asked = null }, ::immersive) }
             }
         }
     }
     private var spoken by mutableStateOf(false)
+    /** Reprise demandée par le lanceur, en attente d'ouverture. */
+    private var asked by mutableStateOf<String?>(null)
+    private fun ask(i: Intent?) { Share.asked(i)?.let { if (Repo.account.value != null) asked = it } }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); ask(intent) }
     override fun onStart() { super.onStart(); Repo.syncIfOld(); Repo.warmGuide(); Cloud.start() }
     override fun onStop() { super.onStop(); Cloud.stop() }
     override fun onResume() {
@@ -130,7 +153,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Root(light: Boolean, immersive: (Boolean) -> Unit) {
+private fun Root(light: Boolean, asked: String?, done: () -> Unit, immersive: (Boolean) -> Unit) {
     val account by Repo.account.collectAsStateWithLifecycle()
     // Un simple outil de touches (Button Mapper) fait recalculer la description de tout l'écran à chaque trame :
     // elle n'est fournie sur TV que si un lecteur d'écran est actif.
@@ -142,6 +165,12 @@ private fun Root(light: Boolean, immersive: (Boolean) -> Unit) {
         }
         val nav = remember(account) { Nav() }
         val holder = rememberSaveableStateHolder()
+        if (asked != null) {
+            // Rien n'est affiché avant la vidéo : l'accueil chargerait ses rayons pour rien.
+            LaunchedEffect(asked) { nav.resume(asked); done() }
+            Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Accent) }
+            return@Box
+        }
         val top = nav.stack.last()
         val s = top.screen
         val playing = s is Screen.Watch || nav.full

@@ -2,6 +2,10 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.6.0 (2026-12-27)
+- An Android TV launcher signed with the same key as Séance can show what you were watching and open it directly at the right place, or open a recent channel.
+- This sharing is read-only and never includes your address, username, password or add-on links. Any other app is refused.
+
 ## 0.5.0 (2026-12-27)
 - Separate search for live channels, movies and series, available from each tab.
 - Live: categories are chosen by country, then by theme. Countries and categories you already watch come first.

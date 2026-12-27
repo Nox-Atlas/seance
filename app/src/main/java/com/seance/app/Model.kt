@@ -41,7 +41,7 @@ data class Play(
     val kind: Int, val id: String, val title: String, val sub: String = "", val icon: String = "",
     val ext: String = "", val url: String = "", val series: String = "",
 )
-data class Resume(val play: Play, val pos: Long, val dur: Long)
+data class Resume(val play: Play, val pos: Long, val dur: Long, val at: Long = 0)
 
 data class Account(val server: String, val user: String, val pass: String, val m3u: String = "") {
     val isM3u get() = m3u.isNotEmpty()

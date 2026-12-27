@@ -95,12 +95,13 @@ object Repo {
         app = c; db = Db(c, Cloud::changed); vault = Vault(c)
         account.value = vault.load()
         Cloud.init()
+        ready.countDown()
     }
 
     fun secret(k: String): String? = vault.get(k)
     fun secret(k: String, v: String?) = vault.put(k, v)
     /** Prévient les écrans que listes ou reprises ont changé. */
-    fun touch() = userRev.update { it + 1 }
+    fun touch() { userRev.update { it + 1 }; tellShared() }
     fun catalogChanged() = rev.update { it + 1 }
 
     private var language = java.util.Locale.getDefault()
@@ -216,7 +217,7 @@ object Repo {
         job?.cancel()
         account.value = null
         Cloud.disconnect(); Addons.forget(); Addons.list.value = null
-        scope.launch(Dispatchers.IO) { syncLock.withLock { vault.save(null); prefs.edit().clear().apply(); db.wipe(); infos.evictAll(); epgs.evictAll() } }
+        scope.launch(Dispatchers.IO) { syncLock.withLock { vault.save(null); prefs.edit().clear().apply(); db.wipe(); infos.evictAll(); epgs.evictAll(); tellShared() } }
     }
 
     // --- Catalogue
@@ -389,7 +390,6 @@ object Repo {
     fun hide(l: List<Pair<Int, String>>, on: Boolean) { scope.launch { hideLock.withLock { io { hide(l, on) } } } }
     fun filterDone() { scope.launch { hideLock.withLock { }; rev.update { it + 1 } } }
 
-    /** Dernières chaînes regardées, la plus récente d'abord. */
     /** Dernières catégories du direct choisies sur cet appareil. */
     private fun usedCats() = prefs.getString("live_cats", "").orEmpty().split('\n').filter { it.isNotEmpty() }
     fun useCat(id: String) = prefs.edit().putString("live_cats", (listOf(id) + (usedCats() - id)).take(9).joinToString("\n")).apply()
@@ -397,14 +397,36 @@ object Repo {
     /** Catégories choisies, puis celles des chaînes récentes et favorites. */
     suspend fun nearCats(): List<String> = (usedCats() + (seenChannels() + io { favs(LIVE) }).map { it.cat }).filter { it.isNotEmpty() }.distinct().take(12)
     private fun seenIds() = prefs.getString("seen", "").orEmpty().split('\n').filter { it.isNotEmpty() }
-    fun seen(i: Item) = prefs.edit().putString("seen", (listOf(i.id) + (seenIds() - i.id)).take(12).joinToString("\n")).apply()
+    /** Heures de visionnage, dans l'ordre de « seen » : absentes pour les chaînes vues avant la 0.6.0. */
+    private fun seenAt(): Map<String, Long> = prefs.getString("seen_at", "").orEmpty().split('\n').mapNotNull { l -> l.substringBefore(' ').toLongOrNull()?.let { l.substringAfter(' ') to it } }.toMap()
+    fun seen(i: Item) {
+        val ids = (listOf(i.id) + (seenIds() - i.id)).take(12)
+        val at = seenAt() + (i.id to System.currentTimeMillis())
+        prefs.edit().putString("seen", ids.joinToString("\n")).putString("seen_at", ids.mapNotNull { id -> at[id]?.let { "$it $id" } }.joinToString("\n")).apply()
+        tellShared()
+    }
+    /** Dernières chaînes regardées, la plus récente d'abord. */
     suspend fun seenChannels(): List<Item> = io { seenIds().mapNotNull { get(LIVE, it) } }
 
     suspend fun toggleFav(i: Item): Boolean = io { val on = !isFav(i.kind, i.id); setFav(i.kind, i.id, on); on }.also { userRev.update { it + 1 } }
 
-    fun saveProgress(p: Play, pos: Long, dur: Long) {
+    fun saveProgress(p: Play, pos: Long, dur: Long, tell: Boolean = true) {
         if (dur <= 0) return
-        scope.launch { io { saveProgress(p, pos, dur) }; userRev.update { it + 1 } }
+        scope.launch { io { saveProgress(p, pos, dur) }; userRev.update { it + 1 }; if (tell) tellShared() }
+    }
+
+    // --- Partage avec le lanceur TV
+
+    val SHARED: android.net.Uri by lazy { android.net.Uri.parse("content://${Share.AUTHORITY}/liste") }
+    private fun tellShared() = app.contentResolver.notifyChange(SHARED, null)
+    /** Android accepte les demandes d'une autre app avant que celle-ci ait fini de s'initialiser. */
+    private val ready = java.util.concurrent.CountDownLatch(1)
+    @Synchronized private fun salt(): String = prefs.getString("cle", null) ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("cle", it).apply() }
+    /** Lecture locale seulement : ni réseau, ni synchronisation. À appeler hors du fil principal. */
+    fun shared(): List<Share.Entry> {
+        if (!ready.await(5, TimeUnit.SECONDS) || account.value == null) return emptyList()
+        val at = seenAt()
+        return Share.entries(db.resumes(false) + db.resumes(true), seenIds().mapNotNull { id -> db.get(LIVE, id)?.let { Share.Seen(it, at[id] ?: 0) } }, salt())
     }
 
     fun plays(i: Item, info: Info): List<Play> =

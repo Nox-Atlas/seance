@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 0.6.0 (27/12/2026)
+- Un lanceur Android TV signé avec la même clé que Séance peut afficher vos reprises et les ouvrir directement au bon endroit, ou ouvrir une chaîne récente.
+- Ce partage est en lecture seule et ne contient jamais l'adresse, l'identifiant, le mot de passe ni les liens d'addons. Toute autre app est refusée.
+
 ## 0.5.0 (27/12/2026)
 - Recherche séparée pour le direct, les films et les séries, accessible depuis chaque onglet.
 - Direct : les catégories se choisissent par pays puis par thème. Les pays et catégories déjà regardés passent en tête.

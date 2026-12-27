@@ -30,7 +30,7 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
         d.execSQL("INSERT INTO journal SELECT 'h:'||kind||':'||id,1,'1' FROM hidden")
         d.execSQL("INSERT INTO journal SELECT 'n:'||season,1,s||','||e FROM intro")
         val st = d.compileStatement("INSERT INTO journal VALUES(?,?,?)")
-        d.rawQuery("SELECT $pc,at FROM progress", null).use { c -> while (c.moveToNext()) { val r = resume(c); st.bindString(1, "p:${r.play.kind}:${r.play.id}"); st.bindLong(2, c.getLong(10)); st.bindString(3, pack(r)); st.executeInsert() } }
+        d.rawQuery("SELECT $pc FROM progress", null).use { c -> while (c.moveToNext()) { val r = resume(c); st.bindString(1, "p:${r.play.kind}:${r.play.id}"); st.bindLong(2, c.getLong(10)); st.bindString(3, pack(r)); st.executeInsert() } }
     }
     private fun v2(d: SQLiteDatabase) {
         d.execSQL("CREATE INDEX i_posc ON item(kind,pos,cat)")
@@ -211,8 +211,8 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
         }, SQLiteDatabase.CONFLICT_REPLACE)
         mark("p:${p.kind}:${p.id}", pack(Resume(p, pos, dur)))
     }
-    private fun resume(c: Cursor) = Resume(Play(c.getInt(0), c.getString(1), c.getString(3), c.getString(4), c.getString(5), c.getString(6), c.getString(7), c.getString(2)), c.getLong(8), c.getLong(9))
-    private val pc = "kind,id,series,title,sub,icon,ext,url,pos,dur"
+    private fun resume(c: Cursor) = Resume(Play(c.getInt(0), c.getString(1), c.getString(3), c.getString(4), c.getString(5), c.getString(6), c.getString(7), c.getString(2)), c.getLong(8), c.getLong(9), c.getLong(10))
+    private val pc = "kind,id,series,title,sub,icon,ext,url,pos,dur,at"
     fun progress(kind: Int, id: String) = all("SELECT $pc FROM progress WHERE kind=$kind AND id=?", id, f = ::resume).firstOrNull()
     fun progressOf(series: String) = all("SELECT $pc FROM progress WHERE kind IN ($EPISODE,$ADDON) AND series=? ORDER BY at DESC", series, f = ::resume)
     /** À reprendre : ni à peine commencé ni terminé, une seule entrée par série. */

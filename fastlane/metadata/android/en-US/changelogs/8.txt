@@ -1,0 +1,2 @@
+A TV launcher signed with the same key as Séance can show what you were watching and open it at the right place.
+This sharing is read-only, never includes your login details, and refuses any other app.

@@ -208,7 +208,7 @@ fun WatchScreen(list: List<Play>, index: Int, pick: Stream? = null) {
     var drag by remember { mutableStateOf<Float?>(null) }
     val root = remember { FocusRequester() }
     val bar = remember { FocusRequester() }
-    fun save() { val d = e.exo.duration; if (d > 0 && e.exo.currentPosition > 0) Repo.saveProgress(p, e.exo.currentPosition, d) }
+    fun save(tell: Boolean = true) { val d = e.exo.duration; if (d > 0 && e.exo.currentPosition > 0) Repo.saveProgress(p, e.exo.currentPosition, d, tell) }
     var card by remember { mutableStateOf(true) }
     var intro by remember { mutableStateOf<Intro?>(null) }
     /** Durée du générique de fin de cette saison, apprise quand on passe à la suite avant la fin. */
@@ -247,7 +247,7 @@ fun WatchScreen(list: List<Play>, index: Int, pick: Stream? = null) {
     }
     LaunchedEffect(e, p.id) {
         var n = 0
-        while (true) { if (drag == null) pos = e.exo.currentPosition; dur = e.exo.duration.coerceAtLeast(0); delay(500); if (++n % 20 == 0 && e.playing) save() }
+        while (true) { if (drag == null) pos = e.exo.currentPosition; dur = e.exo.duration.coerceAtLeast(0); delay(500); if (++n % 20 == 0 && e.playing) save(false) }
     }
     LaunchedEffect(learn, target) {
         val s = learn ?: return@LaunchedEffect

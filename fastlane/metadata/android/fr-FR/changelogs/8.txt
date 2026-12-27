@@ -1,0 +1,2 @@
+Un lanceur TV signé avec la même clé que Séance peut afficher vos reprises et les ouvrir au bon endroit.
+Ce partage est en lecture seule, sans jamais donner vos identifiants, et refuse toute autre app.
