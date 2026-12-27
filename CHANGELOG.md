@@ -2,6 +2,12 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.5.0 (2026-12-27)
+- Separate search for live channels, movies and series, available from each tab.
+- Live: categories are chosen by country, then by theme. Countries and categories you already watch come first.
+- Home: Netflix, MBC Shahid and Disney+ rows come first, when the provider offers them.
+- Fixed: the app could close by itself on TV when a home row disappeared.
+
 ## 0.4.0 (2026-12-26)
 - The interface is now available in English, French and Arabic, with a right-to-left layout for Arabic.
 - Séance follows the device language. On Android 13 or later, another language can be chosen in Settings.

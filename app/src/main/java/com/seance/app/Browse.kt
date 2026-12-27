@@ -60,6 +60,7 @@ fun BrowseScreen(kind: Int) {
     Column(Modifier.fillMaxSize().padding(top = topPad())) {
         LazyRow(Modifier.focusRestorer(), rememberLazyListState(), PaddingValues(horizontal = side(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item("all") { Chip(tr(R.string.all), d.cat == null, "c:all") { d.cat = null } }
+            item("find") { Chip(tr(R.string.find), false, "c:find") { nav.push(Screen.Search(kind)) } }
             item("pick") { Chip(tr(R.string.pick_categories), false, "c:pick") { nav.push(Screen.Filter) } }
             val c = d.cats.orEmpty()
             items(c.size, { c[it].id }) { k -> Chip(c[k].label, d.cat == c[k].id, "c:${c[k].id}") { d.cat = c[k].id } }
@@ -102,33 +103,51 @@ fun MineScreen() {
     }
 }
 
+private const val MAX = 120
+
+/** Recherche dans un seul rayon à la fois ; les boutons indiquent ce que les autres contiennent. */
 @Composable
-fun SearchScreen() {
+fun SearchScreen(first: Int, back: Boolean = false) {
     val nav = LocalNav.current
+    val entry = LocalEntry.current
     val kb = LocalSoftwareKeyboardController.current
     val fm = LocalFocusManager.current
     val tv = LocalTv.current
     val fr = remember { FocusRequester() }
+    var kind by kept("kind") { mutableIntStateOf(first) }
     var text by kept("text") { mutableStateOf("") }
-    var res by kept("res") { mutableStateOf<Pair<String, List<List<Item>>>?>(null) }
+    var res by kept("res") { mutableStateOf<Pair<String, Map<Int, List<Item>>>?>(null) }
     LaunchedEffect(text) {
         val t = text.trim()
         if (t.length < 2) { res = null; return@LaunchedEffect }
         if (res?.first == t) return@LaunchedEffect
         delay(250)
-        res = t to Repo.io { listOf(search(t, LIVE, 60), search(t, MOVIE, 60), search(t, SERIES, 60)) }
+        res = t to Repo.io { listOf(LIVE, MOVIE, SERIES).associateWith { search(t, it, MAX).filterNot { c -> c.isTitle } } }
     }
+    val l = res?.second?.get(kind).orEmpty()
     Column(Modifier.fillMaxSize().padding(top = topPad()).imePadding()) {
-        Field(text, { text = it }, tr(R.string.search_hint), Modifier.focusRequester(fr).padding(horizontal = side()).fillMaxWidth(), action = ImeAction.Search) { kb?.hide(); if (tv) fm.moveFocus(FocusDirection.Down) }
-        if (tv) LaunchedEffect(Unit) { if (text.isEmpty()) { withFrameNanos { }; runCatching { fr.requestFocus() } } }
+        val hint = when (kind) { LIVE -> R.string.find_live; SERIES -> R.string.find_series; else -> R.string.find_movie }
+        Row(Modifier.padding(horizontal = side()), Arrangement.spacedBy(16.dp), androidx.compose.ui.Alignment.CenterVertically) {
+            if (back) Back()
+            Field(text, { text = it }, tr(hint), Modifier.focusRequester(fr).weight(1f), action = ImeAction.Search) { kb?.hide(); if (tv) { if (l.isNotEmpty()) entry.pending = "f$kind:0" else fm.moveFocus(FocusDirection.Down) } }
+        }
+        if (tv || back) LaunchedEffect(Unit) { if (text.isEmpty()) { withFrameNanos { }; runCatching { fr.requestFocus() } } }
+        Row(Modifier.padding(horizontal = side()).padding(top = 12.dp, bottom = 4.dp), Arrangement.spacedBy(8.dp)) {
+            listOf(LIVE to R.string.live, MOVIE to R.string.movies, SERIES to R.string.series).forEach { (k, name) ->
+                val n = res?.second?.get(k)?.size
+                Chip(tr(name) + if (n == null) "" else if (n >= MAX) "  $MAX+" else "  $n", kind == k, "k:$k") { kind = k }
+            }
+        }
         val r = res
         when {
             r == null -> Message(tr(R.string.search_what), tr(R.string.search_help))
-            r.second.all { it.isEmpty() } -> Message(tr(R.string.no_results), tr(R.string.no_match, r.first))
-            else -> LazyVerticalGrid(cells(), Modifier.fillMaxSize(), rememberLazyGridState(), PaddingValues(side(), 14.dp, side(), 40.dp), horizontalArrangement = gap(), verticalArrangement = gap()) {
-                listOf(Triple(tr(R.string.movies), r.second[1], "m"), Triple(tr(R.string.series), r.second[2], "s"), Triple(tr(R.string.channels), r.second[0], "l"))
-                    .sortedBy { (_, l, _) -> if (l.firstOrNull()?.let { Parse.whole(it.name, r.first) } == true) 0 else 1 }
-                    .forEach { (title, l, tag) -> section(title, l, tag, nav::open) }
+            l.isEmpty() -> Message(tr(R.string.no_results), tr(R.string.no_match, r.first))
+            else -> key(kind, r.first) {
+                LazyVerticalGrid(cells(), Modifier.fillMaxSize(), rememberLazyGridState(), PaddingValues(side(), 14.dp, side(), 40.dp), horizontalArrangement = gap(), verticalArrangement = gap()) {
+                    items(l.size, { l[it].id }) { k ->
+                        if (kind == LIVE) ChannelTile(l[k], "f$kind:$k") { nav.open(l[k]) } else Poster(l[k], "f$kind:$k", Modifier.fillMaxWidth()) { nav.open(l[k]) }
+                    }
+                }
             }
         }
     }

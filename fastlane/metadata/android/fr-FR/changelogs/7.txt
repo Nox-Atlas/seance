@@ -1,0 +1,4 @@
+Recherche séparée pour le direct, les films et les séries.
+Direct : catégories classées par pays puis par thème, celles déjà regardées en tête.
+Accueil : Netflix, MBC Shahid et Disney+ en premier, quand le fournisseur les propose.
+Corrigé : une fermeture inattendue de l'app sur TV.

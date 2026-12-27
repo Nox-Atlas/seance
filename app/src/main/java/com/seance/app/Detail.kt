@@ -68,9 +68,9 @@ fun DetailScreen(i: Item, meta: Meta? = null) {
                 }
             }
             if (seasons.size > 1) item {
-                LazyRow(Modifier.focusRestorer(), contentPadding = PaddingValues(horizontal = side(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SafePin { LazyRow(Modifier.focusRestorer(), contentPadding = PaddingValues(horizontal = side(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(seasons.size) { k -> Chip(if (seasons[k] == 0) tr(R.string.specials) else tr(R.string.season_n, seasons[k]), seasons[k] == cur, "s:${seasons[k]}") { season = seasons[k] } }
-                }
+                } }
             }
             val shown = eps.withIndex().filter { it.value.season == cur }
             items(shown.size, { shown[it].value.id }) { k ->

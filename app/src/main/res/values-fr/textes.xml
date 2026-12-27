@@ -17,7 +17,6 @@
     <string name="list_empty">Ta liste est vide</string>
     <string name="list_empty_text">Ajoute un film ou une série avec le bouton Ma liste de sa fiche, une chaîne avec le cœur du direct.</string>
     <string name="channels">Chaînes</string>
-    <string name="search_hint">Chaîne, film ou série</string>
     <string name="search_what">Que veux-tu regarder ?</string>
     <string name="search_help">Deux lettres suffisent. Les accents ne comptent pas.</string>
     <string name="no_results">Aucun résultat</string>
@@ -240,4 +239,20 @@
     <string name="unlink">Dissocier cet appareil</string>
     <string name="google_connecting">Connexion à Google</string>
     <string name="link_google">Associer avec Google</string>
+    <string name="find">Rechercher ici</string>
+    <string name="find_live">Rechercher une chaîne</string>
+    <string name="find_movie">Rechercher un film</string>
+    <string name="find_series">Rechercher une série</string>
+    <string name="on_movies">Films %1$s</string>
+    <string name="on_series">Séries %1$s</string>
+    <string name="recent_cats">Récentes</string>
+    <string name="every_channel">Toutes les chaînes</string>
+    <string name="th_general">Généralistes</string>
+    <string name="th_sport">Sport</string>
+    <string name="th_news">Information</string>
+    <string name="th_kids">Enfants</string>
+    <string name="th_cinema">Cinéma, séries et à la demande</string>
+    <string name="th_doc">Documentaires</string>
+    <string name="th_music">Musique</string>
+    <string name="th_faith">Religion</string>
 </resources>

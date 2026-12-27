@@ -37,7 +37,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private const val FAV = "#fav"
 private const val HALF = 30 * 60_000L
 private const val HOUR = 2 * HALF
 private const val SPAN = 5 * HALF

@@ -38,7 +38,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val FAV = "#fav"
+const val FAV = "#fav"
 private val HM = SimpleDateFormat("HH:mm", Locale.ROOT)
 
 private class LiveData {
@@ -47,6 +47,10 @@ private class LiveData {
     var pager by mutableStateOf<Pager?>(null)
     var cur by mutableStateOf<Item?>(null)
     var idx by mutableIntStateOf(-1)
+    var pick by mutableStateOf(false)
+    var near by mutableStateOf<List<String>>(emptyList())
+    /** Après un choix de catégorie, la sélection va sur sa première chaîne. */
+    var jump = false
 }
 
 @Composable
@@ -54,7 +58,7 @@ fun LiveScreen(initial: Item?) {
     val nav = LocalNav.current
     val tv = LocalTv.current
     val entry = LocalEntry.current
-    val d = kept("live") { LiveData() }
+    val d = kept("live") { LiveData().apply { if (initial == null) cat = Repo.lastCat() } }
     val rev by Repo.rev.collectAsStateWithLifecycle()
     val user by Repo.userRev.collectAsStateWithLifecycle()
     val sync by Repo.syncing.collectAsStateWithLifecycle()
@@ -74,6 +78,7 @@ fun LiveScreen(initial: Item?) {
         // Ouverte depuis l'accueil ou la recherche : on se place dans la catégorie de la chaîne pour zapper parmi ses voisines.
         if (initial != null && d.cur == null && initial.cat.isNotEmpty() && d.cat != initial.cat) { d.cat = initial.cat; return@LaunchedEffect }
         d.cats = Repo.io { cats(LIVE) }
+        d.near = Repo.nearCats()
         if (d.cat != null && d.cat != FAV && d.cat != initial?.cat && d.cats.none { it.id == d.cat }) { d.cat = null; return@LaunchedEffect }
         val cat = d.cat
         d.pager = if (cat == FAV) Repo.io { favs(LIVE) }.let { l -> Pager(l.size) { o, n -> l.drop(o).take(n) } }
@@ -82,8 +87,12 @@ fun LiveScreen(initial: Item?) {
         d.idx = if (at == null) -1 else if (cat == FAV) Repo.io { favs(LIVE) }.indexOfFirst { it.id == at.id } else if (cat == null || cat == at.cat) Repo.io { rank(at, cat) } else -1
         if (initial != null && d.cur == null) {
             d.cur = initial; nav.full = true
-            val k = d.cats.indexOfFirst { it.id == cat }
-            if (k >= 0) scope.launch { chips.scrollToItem(k + 3) }
+        }
+        else if (d.jump) {
+            d.jump = false
+            val p = d.pager!!; var k = 0; while (k < minOf(p.count, 30) && p.fetch(k)?.isTitle == true) k++
+            list.scrollToItem(0); chips.scrollToItem(0)
+            entry.pending = if (p.count > 0) "ch:$k" else "c:cat"
         }
         else if (d.cur == null) { val p = d.pager!!; var k = 0; while (k < minOf(p.count, 30) && p.fetch(k)?.isTitle == true) k++; entry.default("ch:$k") }
     }
@@ -110,12 +119,18 @@ fun LiveScreen(initial: Item?) {
             osd++
         }
     }
+    fun choose(id: String?) {
+        d.pick = false
+        if (id != null && id != FAV) Repo.useCat(id)
+        if (id == d.cat) entry.pending = "c:cat" else { d.jump = true; d.cat = id }
+    }
     fun leaveFull() {
         nav.full = false
         val k = d.idx.coerceAtLeast(0)
         entry.pending = "ch:$k"
         scope.launch { list.scrollToItem((k - 2).coerceAtLeast(0)) }
     }
+    BackHandler(d.pick && !nav.full) { d.pick = false; entry.pending = "c:cat" }
     BackHandler(nav.full) { if (menu) menu = false else leaveFull() }
     DisposableEffect(Unit) { onDispose { nav.full = false } }
 
@@ -127,13 +142,15 @@ fun LiveScreen(initial: Item?) {
         val ph = pw * 9f / 16f
         val p = d.pager
         val ahead = keyAhead(); val behind = keyBehind()
-        if (!nav.full && p != null) {
+        if (!nav.full && p != null && !d.pick) {
             Column(Modifier.padding(top = if (wide) top else top + ph).then(if (wide) Modifier.width(listW) else Modifier.fillMaxWidth()).fillMaxHeight()) {
                 LazyRow(Modifier.focusRestorer(), chips, contentPadding = PaddingValues(start = if (tv) side() else 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Chip(tr(R.string.all_channels), d.cat == null, "c:all") { d.cat = null } }
-                    item { Chip(tr(R.string.favourites), d.cat == FAV, "c:fav") { d.cat = FAV } }
-                    item { Chip(tr(R.string.pick_categories), false, "c:pick") { nav.push(Screen.Filter) } }
-                    items(d.cats.size, { d.cats[it].id }) { k -> Chip(d.cats[k].label, d.cat == d.cats[k].id, "c:${d.cats[k].id}") { d.cat = d.cats[k].id } }
+                    val name = when (d.cat) { null -> tr(R.string.every_channel); FAV -> tr(R.string.favourites); else -> d.cats.firstOrNull { it.id == d.cat }?.label.orEmpty() }
+                    item("cat") { Chip("$name  ▾", true, "c:cat") { d.pick = true } }
+                    item("find") { Chip(tr(R.string.find), false, "c:find") { nav.push(Screen.Search(LIVE)) } }
+                    if (d.cat != FAV) item("fav") { Chip(tr(R.string.favourites), false, "c:fav") { choose(FAV) } }
+                    val used = d.near.filter { it != d.cat }.mapNotNull { u -> d.cats.firstOrNull { it.id == u } }.take(6)
+                    items(used.size, { "u" + used[it].id }) { k -> Chip(used[k].label, false, "c:u$k") { choose(used[k].id) } }
                 }
                 if (p.count == 0) T(sync ?: if (d.cat == FAV) tr(R.string.fav_empty) else tr(R.string.no_channels), 15.sp, Sub, modifier = Modifier.padding(24.dp))
                 LazyColumn(Modifier.fillMaxSize().onPreviewKeyEvent { k ->
@@ -187,6 +204,7 @@ fun LiveScreen(initial: Item?) {
             }
             if (menu) TrackMenu(e) { menu = false }
         }
+        if (d.pick && !nav.full) CatPicker(d.cats, d.near, d.cat, wide, { nav.push(Screen.Filter) }, ::choose)
     }
 }
 

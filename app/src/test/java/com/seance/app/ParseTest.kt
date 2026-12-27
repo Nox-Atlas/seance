@@ -88,4 +88,24 @@ class ParseTest {
         org.junit.Assert.assertTrue(Parse.whole("Les Évadés", "evades"))
         org.junit.Assert.assertFalse(Parse.whole("AL: Being Flynn (2012)", "bein"))
     }
+
+    @Test fun themesDuDirect() = mapOf(
+        "AR| BEIN SPORTS ⁸ᴷ ᴴᴰ⚽" to R.string.th_sport, "AR| NEWS الأخبار" to R.string.th_news, "AR| KIDS أطفال" to R.string.th_kids, "FR| MUSIQUE ᴴᴰ/ᴿᴬᵂ" to R.string.th_music, "AR| HBO ▶" to R.string.th_cinema,
+        "FR| 24/7 BEIN CINEMA ᴿᴬᵂ" to R.string.th_cinema, "FR| CINÉMA PPV" to R.string.th_cinema, "AR| QURAN KAREEM ☾" to R.string.th_faith, "AR| DOCUMENTARY وثائقي" to R.string.th_doc, "AR| ROTANA & ART روتانا" to R.string.th_general, "AR| MBC ⁴ᴷ" to R.string.th_general,
+        "FR| L'ÉQUIPE LIVE" to R.string.th_sport,
+    ).forEach { (n, t) -> assertEquals(n, t, Parse.theme(n)) }
+    @Test fun nomSansPays() { assertEquals("MBC ⁴ᴷ", Parse.short("AR| MBC ⁴ᴷ")); assertEquals("NETFLIX FILMS", Parse.short("FR - NETFLIX FILMS")); assertEquals("NETFLIX SERIES", Parse.short("NETFLIX SERIES")) }
+    @Test fun plateformesDeLAccueil() {
+        fun p(rx: String, lang: String, vararg n: String) = Parse.platform(n.map { Cat(it, it) }, Regex(rx), lang).map { it.id }
+        val l = arrayOf("NETFLIX MOVIES", "NETFLIX KIDS MOVIES", "NETFLIX ANIME MOVIES", "FR - NETFLIX FILMS", "DE - NETFLIX FILME", "افلام مصرية")
+        assertEquals(listOf("NETFLIX MOVIES", "FR - NETFLIX FILMS"), p("netflix", "FR", *l)); assertEquals(listOf("NETFLIX MOVIES"), p("netflix", "AR", *l))
+        assertEquals(listOf("مسلسلات شاهد الأصلية"), p("shahid|شاهد", "FR", "مسلسلات شاهد الأصلية", "مسلسلات مصرية"))
+        assertEquals(listOf("DE - NETFLIX FILME"), p("netflix", "FR", "DE - NETFLIX FILME")); assertEquals(listOf("DISNEY+ KIDS MOVIES"), p("disney", "FR", "DISNEY+ KIDS MOVIES")); assertEquals(emptyList<String>(), p("disney", "FR", *l))
+    }
+    @Test fun paysDuDirect() {
+        val c = listOf("AR| MBC", "AR| NEWS", "FR| SPORT", "BE| RTBF", "GLOBAL").map { Cat(it, it) }
+        assertEquals(listOf(null, "FR", "AR", "BE", ""), zones(c, listOf("FR| SPORT", "disparue", "AR| MBC")).map { it.code })
+        assertEquals(listOf(null, "AR", "FR", "BE", ""), zones(c, listOf("AR| NEWS"), "FR").map { it.code })
+        assertEquals(listOf("", FAV, "FR| SPORT"), zones(c, listOf("FR| SPORT"))[0].parts[0].second.map { it.id })
+    }
 }

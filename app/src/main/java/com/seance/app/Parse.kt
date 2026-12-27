@@ -52,6 +52,29 @@ object Parse {
         ?: if (cat.any { it in '\u0600'..'\u06FF' }) "AR" else ""
     fun groupName(g: String): String = GROUPS[g]?.let { tr(it) } ?: if (g.length == 2) java.util.Locale("", g).getDisplayCountry(java.util.Locale.getDefault()).ifEmpty { g } else g
 
+    /** Nom d'une catégorie sans le pays qui la précède. */
+    fun short(cat: String): String = PREFIX.replace(cat, "").trim().ifEmpty { cat }
+
+    private val THEMES = listOf(
+        R.string.th_faith to "quran|islam|muslim|christian|relig|☾|✟|قران|اسلامي|مسيحي",
+        R.string.th_kids to "kids|enfant|jeunesse|cartoon|animation|اطفال|كرتون",
+        R.string.th_music to "music|musique|musik|radio|anghami|موسيق",
+        R.string.th_doc to "documenta|وثائق",
+        R.string.th_cinema to "cinema|film|movie|serie|netflix|prime video|hbo|box office|vod|▶",
+        R.string.th_news to "\\bnews|\\binfos?\\b|اخبار",
+        R.string.th_sport to "sport|ppv|bein|dazn|ligue|liga|soccer|foot|tennis|equipe|\\bnba\\b|\\bufc\\b|⚽|رياض",
+    ).map { it.first to Regex(it.second) }
+    /** Thème d'une catégorie du direct, d'après son nom. */
+    fun theme(cat: String): Int { val n = fold(cat); return THEMES.firstOrNull { it.second.containsMatchIn(n) }?.first ?: R.string.th_general }
+
+    private val SIDE = Regex("kids|enfant|anime|animation|asia|wwe|اطفال")
+    /** Catégories d'une plateforme : sans pays, arabes ou de la langue de l'app, et sans les rayons annexes, sauf s'il n'y a que ça. */
+    fun platform(l: List<Cat>, words: Regex, lang: String): List<Cat> {
+        val hit = l.filter { words.containsMatchIn(fold(it.name)) }
+        val near = hit.filter { group(it.name).let { g -> g.isEmpty() || g == "AR" || g == lang } }.ifEmpty { hit }
+        return near.filterNot { SIDE.containsMatchIn(fold(it.name)) }.ifEmpty { near }
+    }
+
     fun year(s: String): String = Regex("(19|20)\\d{2}").find(s)?.value ?: ""
 
     private fun JsonReader.obj(want: Set<String>): Map<String, String> {

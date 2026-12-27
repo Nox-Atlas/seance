@@ -176,6 +176,8 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
         if (cat == null) count("SELECT count(*) FROM item WHERE kind=${i.kind} AND ${open(i.kind)} AND pos<(SELECT pos FROM item WHERE kind=${i.kind} AND id=?)", i.id)
         else count("SELECT count(*) FROM item WHERE kind=${i.kind} AND cat=? AND pos<(SELECT pos FROM item WHERE kind=${i.kind} AND id=?)", cat, i.id)
     fun recent(kind: Int, n: Int) = all("SELECT $COLS FROM item WHERE kind=$kind AND ${open(kind)} ORDER BY added DESC LIMIT $n", f = ::item)
+    fun recentIn(kind: Int, cats: List<String>, n: Int) = if (cats.isEmpty()) emptyList() else
+        all("SELECT $COLS FROM item WHERE kind=$kind AND cat IN (${cats.joinToString(",") { "?" }}) ORDER BY added DESC LIMIT $n", *cats.toTypedArray(), f = ::item)
     fun get(kind: Int, id: String) = all("SELECT $COLS FROM item WHERE kind=$kind AND id=?", id, f = ::item).firstOrNull()
 
     fun search(text: String, kind: Int, n: Int): List<Item> {

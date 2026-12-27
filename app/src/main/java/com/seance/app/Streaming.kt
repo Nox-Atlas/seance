@@ -70,7 +70,7 @@ private fun MetaTile(m: Meta, key: String, modifier: Modifier = Modifier, onClic
 @Composable private fun tile(m: Meta) = Modifier.width((if (LocalTv.current) 104.dp else 160.dp) * if (m.wide) 1.7f else 1f)
 
 @Composable
-private fun Back() { val nav = LocalNav.current; if (!LocalTv.current) Btn(tr(R.string.back), Icons.AutoMirrored.Rounded.ArrowBack) { nav.pop() } }
+fun Back() { val nav = LocalNav.current; if (!LocalTv.current) Btn(tr(R.string.back), Icons.AutoMirrored.Rounded.ArrowBack) { nav.pop() } }
 
 @Composable
 fun StreamingScreen() {

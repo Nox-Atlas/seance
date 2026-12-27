@@ -390,6 +390,12 @@ object Repo {
     fun filterDone() { scope.launch { hideLock.withLock { }; rev.update { it + 1 } } }
 
     /** Dernières chaînes regardées, la plus récente d'abord. */
+    /** Dernières catégories du direct choisies sur cet appareil. */
+    private fun usedCats() = prefs.getString("live_cats", "").orEmpty().split('\n').filter { it.isNotEmpty() }
+    fun useCat(id: String) = prefs.edit().putString("live_cats", (listOf(id) + (usedCats() - id)).take(9).joinToString("\n")).apply()
+    fun lastCat() = usedCats().firstOrNull()
+    /** Catégories choisies, puis celles des chaînes récentes et favorites. */
+    suspend fun nearCats(): List<String> = (usedCats() + (seenChannels() + io { favs(LIVE) }).map { it.cat }).filter { it.isNotEmpty() }.distinct().take(12)
     private fun seenIds() = prefs.getString("seen", "").orEmpty().split('\n').filter { it.isNotEmpty() }
     fun seen(i: Item) = prefs.edit().putString("seen", (listOf(i.id) + (seenIds() - i.id)).take(12).joinToString("\n")).apply()
     suspend fun seenChannels(): List<Item> = io { seenIds().mapNotNull { get(LIVE, it) } }

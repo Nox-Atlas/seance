@@ -69,6 +69,7 @@ sealed interface Screen {
     data class StreamDetail(val meta: Meta) : Screen
     data class Sources(val list: List<Play>, val index: Int) : Screen
     data class CatalogGrid(val addon: Addon, val cat: Catalog) : Screen
+    data class Search(val kind: Int) : Screen
     data object AddonSearch : Screen
     data object Addons : Screen
     data object CloudSync : Screen
@@ -79,6 +80,8 @@ class Nav {
     val stack = mutableStateListOf(Entry(Screen.Root(Tab.Home), 0))
     /** Lecteur du direct en plein écran : masque le menu. */
     var full by mutableStateOf(false)
+    /** La loupe cherche d'abord dans le dernier onglet ouvert. */
+    var kind = MOVIE
     fun push(s: Screen) { stack += Entry(s, ++n) }
     fun pop() {
         if (stack.size < 2) return
@@ -87,6 +90,7 @@ class Nav {
     }
     fun tab(t: Tab, channel: Item? = null) {
         full = false
+        when (t) { Tab.Live -> kind = LIVE; Tab.Movies -> kind = MOVIE; Tab.Series -> kind = SERIES; else -> {} }
         val cur = stack.last().screen
         if (cur is Screen.Root && cur.tab == t && channel == null) return
         // L'accueil reste au fond de la pile : Retour y ramène.
@@ -154,7 +158,7 @@ private fun Root(light: Boolean, immersive: (Boolean) -> Unit) {
                         Tab.Series -> BrowseScreen(SERIES)
                         Tab.Streaming -> StreamingScreen()
                         Tab.Mine -> MineScreen()
-                        Tab.Search -> SearchScreen()
+                        Tab.Search -> SearchScreen(nav.kind)
                         Tab.Settings -> SettingsScreen()
                     }
                     is Screen.Filter -> FilterScreen()
@@ -163,6 +167,7 @@ private fun Root(light: Boolean, immersive: (Boolean) -> Unit) {
                     is Screen.StreamDetail -> DetailScreen(s.meta.item(), s.meta)
                     is Screen.Sources -> SourcesScreen(s.list, s.index)
                     is Screen.CatalogGrid -> CatalogScreen(s.addon, s.cat)
+                    is Screen.Search -> SearchScreen(s.kind, true)
                     is Screen.AddonSearch -> AddonSearchScreen()
                     is Screen.Addons -> AddonsScreen()
                     is Screen.CloudSync -> CloudScreen()

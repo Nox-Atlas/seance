@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md)
 
+## 0.5.0 (27/12/2026)
+- Recherche séparée pour le direct, les films et les séries, accessible depuis chaque onglet.
+- Direct : les catégories se choisissent par pays puis par thème. Les pays et catégories déjà regardés passent en tête.
+- Accueil : les rayons Netflix, MBC Shahid et Disney+ viennent en premier, quand le fournisseur les propose.
+- Corrigé : l'app pouvait se fermer toute seule sur TV quand un rayon de l'accueil disparaissait.
+
 ## 0.4.0 (26/12/2026)
 - L'interface existe maintenant en français, en anglais et en arabe, avec un affichage de droite à gauche pour l'arabe.
 - Séance suit la langue de l'appareil. À partir d'Android 13, une autre langue peut être choisie dans Réglages.

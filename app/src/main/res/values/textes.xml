@@ -17,7 +17,6 @@
     <string name="list_empty">Your list is empty</string>
     <string name="list_empty_text">Add a movie or series with the My list button on its page, or a channel with the heart in Live.</string>
     <string name="channels">Channels</string>
-    <string name="search_hint">Channel, movie or series</string>
     <string name="search_what">What do you want to watch?</string>
     <string name="search_help">Two letters are enough. Accents don\'t matter.</string>
     <string name="no_results">No results</string>
@@ -240,4 +239,20 @@
     <string name="unlink">Unlink this device</string>
     <string name="google_connecting">Connecting to Google</string>
     <string name="link_google">Link with Google</string>
+    <string name="find">Search here</string>
+    <string name="find_live">Search channels</string>
+    <string name="find_movie">Search movies</string>
+    <string name="find_series">Search series</string>
+    <string name="on_movies">%1$s movies</string>
+    <string name="on_series">%1$s series</string>
+    <string name="recent_cats">Recent</string>
+    <string name="every_channel">All channels</string>
+    <string name="th_general">General</string>
+    <string name="th_sport">Sports</string>
+    <string name="th_news">News</string>
+    <string name="th_kids">Kids</string>
+    <string name="th_cinema">Movies, series and on demand</string>
+    <string name="th_doc">Documentaries</string>
+    <string name="th_music">Music</string>
+    <string name="th_faith">Religion</string>
 </resources>

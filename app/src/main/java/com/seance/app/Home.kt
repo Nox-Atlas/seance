@@ -10,6 +10,8 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,6 +36,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private data class Shelf(val id: String, val title: String, val items: List<Item>)
+/** Plateformes mises en avant sur l'accueil, dans l'ordre. */
+private val PLATFORMS = listOf("Netflix" to Regex("netflix|نتفليكس|نتفلكس"), "MBC Shahid" to Regex("shahid|شاهد"), "Disney+" to Regex("disney|ديزني"))
 private class HomeData {
     var shelves by mutableStateOf<List<Shelf>>(emptyList())
     var resumes by mutableStateOf<List<Resume>>(emptyList())
@@ -69,6 +73,23 @@ private class EdgeScroll(private val margin: Float) : BringIntoViewSpec {
     }
 }
 
+/** focusRestorer libère deux fois une rangée retirée alors qu'elle est retenue, ce qui ferme l'app : seule la première compte. */
+@Composable
+fun SafePin(content: @Composable () -> Unit) {
+    val up = LocalPinnableContainer.current
+    CompositionLocalProvider(LocalPinnableContainer provides remember(up) {
+        up?.let {
+            object : PinnableContainer {
+                override fun pin(): PinnableContainer.PinnedHandle {
+                    val h = it.pin()
+                    var held = true
+                    return PinnableContainer.PinnedHandle { if (held) { held = false; runCatching { h.release() } } }
+                }
+            }
+        }
+    }, content = content)
+}
+
 @Composable
 fun ShelfRow(gap: Dp, first: String?, content: LazyListScope.() -> Unit) {
     val tv = LocalTv.current
@@ -76,7 +97,7 @@ fun ShelfRow(gap: Dp, first: String?, content: LazyListScope.() -> Unit) {
     // Un nouvel élément en tête ramène la rangée au début, sinon il resterait caché à gauche.
     var head by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(first) }
     LaunchedEffect(first) { if (first != head) { head = first; state.scrollToItem(0) } }
-    val row: @Composable () -> Unit = { LazyRow(Modifier.focusRestorer(), state, contentPadding = PaddingValues(horizontal = side(), vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap), content = content) }
+    val row: @Composable () -> Unit = { SafePin { LazyRow(Modifier.focusRestorer(), state, contentPadding = PaddingValues(horizontal = side(), vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap), content = content) } }
     if (tv) {
         val m = with(LocalDensity.current) { 40.dp.toPx() }
         CompositionLocalProvider(LocalBringIntoViewSpec provides remember(m) { EdgeScroll(m) }, content = row)
@@ -112,12 +133,21 @@ fun HomeScreen() {
         val mine = Repo.io { favs(MOVIE) + favs(SERIES) }
         val live = listOf(Shelf("lr", tr(R.string.recent_channels), Repo.seenChannels()), Shelf("lf", tr(R.string.favourite_channels), Repo.io { favs(LIVE) })).filter { it.items.isNotEmpty() }
         if (d.rev != rev || d.shelves.isEmpty()) {
+            val lang = java.util.Locale.getDefault().language.uppercase()
             if (d.hero?.let { h -> Repo.io { isHidden(h) } } == true) { d.hero = null; d.info = null }
             d.shelves = Repo.io {
                 buildList {
+                    val used = HashSet<String>()
+                    PLATFORMS.forEachIndexed { k, (name, words) ->
+                        for (kind in listOf(MOVIE, SERIES)) {
+                            val c = Parse.platform(cats(kind), words, lang)
+                            used += c.map { "$kind${it.id}" }
+                            add(Shelf("plat$k-$kind", tr(if (kind == MOVIE) R.string.on_movies else R.string.on_series, name), recentIn(kind, c.map { it.id }, 60).distinctBy { Parse.fold(Parse.short(it.name)) }.take(24)))
+                        }
+                    }
                     add(Shelf("m", tr(R.string.recent_movies), recent(MOVIE, 24)))
                     add(Shelf("s", tr(R.string.recent_series), recent(SERIES, 24)))
-                    val mc = cats(MOVIE).take(8); val sc = cats(SERIES).take(6)
+                    val mc = cats(MOVIE).filter { "$MOVIE${it.id}" !in used }.take(8); val sc = cats(SERIES).filter { "$SERIES${it.id}" !in used }.take(6)
                     for (k in 0 until maxOf(mc.size, sc.size)) {
                         mc.getOrNull(k)?.let { add(Shelf("m" + it.id, it.label, page(MOVIE, it.id, 0, 20))) }
                         sc.getOrNull(k)?.let { add(Shelf("s" + it.id, tr(R.string.titled, tr(R.string.series), it.label), page(SERIES, it.id, 0, 20))) }
@@ -126,8 +156,9 @@ fun HomeScreen() {
             }
             d.rev = rev
         }
-        d.shelves = live + (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", tr(R.string.my_list), mine))) + d.shelves.filter { it.id !in setOf("mine", "lr", "lf") }
-        if (d.hero == null) d.hero = (d.shelves.firstOrNull { it.id == "m" } ?: d.shelves.firstOrNull { it.items.first().kind != LIVE })?.items?.firstOrNull()
+        val (plat, rest) = d.shelves.filter { it.id !in setOf("mine", "lr", "lf") }.partition { it.id.startsWith("plat") }
+        d.shelves = plat + live + (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", tr(R.string.my_list), mine))) + rest
+        if (d.hero == null) d.hero = (plat.firstOrNull() ?: d.shelves.firstOrNull { it.id == "m" } ?: d.shelves.firstOrNull { it.items.first().kind != LIVE })?.items?.firstOrNull()
         d.loaded = true
         // Un rayon ajouté en tête resterait caché au-dessus de l'écran.
         if (atTop) state.requestScrollToItem(0)

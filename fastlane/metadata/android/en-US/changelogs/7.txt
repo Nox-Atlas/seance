@@ -1,0 +1,4 @@
+Separate search for live channels, movies and series.
+Live: categories sorted by country, then by theme, with those you already watch first.
+Home: Netflix, MBC Shahid and Disney+ first, when the provider offers them.
+Fixed: the app could close by itself on TV.

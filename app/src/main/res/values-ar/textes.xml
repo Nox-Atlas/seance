@@ -17,7 +17,6 @@
     <string name="list_empty">قائمتك فارغة</string>
     <string name="list_empty_text">أضف فيلمًا أو مسلسلًا بزر «قائمتي» في صفحته، أو قناة برمز القلب في البث المباشر.</string>
     <string name="channels">قنوات</string>
-    <string name="search_hint">قناة أو فيلم أو مسلسل</string>
     <string name="search_what">ماذا تريد أن تشاهد؟</string>
     <string name="search_help">يكفي حرفان للبحث.</string>
     <string name="no_results">لا توجد نتائج</string>
@@ -240,4 +239,20 @@
     <string name="unlink">إلغاء ربط هذا الجهاز</string>
     <string name="google_connecting">جارٍ الاتصال بـ Google</string>
     <string name="link_google">الربط مع Google</string>
+    <string name="find">بحث هنا</string>
+    <string name="find_live">ابحث عن قناة</string>
+    <string name="find_movie">ابحث عن فيلم</string>
+    <string name="find_series">ابحث عن مسلسل</string>
+    <string name="on_movies">أفلام %1$s</string>
+    <string name="on_series">مسلسلات %1$s</string>
+    <string name="recent_cats">الأخيرة</string>
+    <string name="every_channel">كل القنوات</string>
+    <string name="th_general">عامة</string>
+    <string name="th_sport">رياضة</string>
+    <string name="th_news">أخبار</string>
+    <string name="th_kids">أطفال</string>
+    <string name="th_cinema">أفلام ومسلسلات وحسب الطلب</string>
+    <string name="th_doc">وثائقيات</string>
+    <string name="th_music">موسيقى</string>
+    <string name="th_faith">دين</string>
 </resources>
