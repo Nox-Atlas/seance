@@ -28,8 +28,8 @@ The interface is available in English, French and Arabic, with a right-to-left l
 Android 8 or later.
 
 - **With F-Droid** (offers updates automatically): in F-Droid, open Settings, then Repositories, and add:
-  `https://zbenali.github.io/seance/fdroid/repo?fingerprint=9A15E0437E1156695D478CC96E68B553828CAB6632FB873A2C129A531F002107`
-- **Manually**: download the APK from the [latest release](https://github.com/zbenali/seance/releases/latest).
+  `https://nox-atlas.github.io/seance/fdroid/repo?fingerprint=9A15E0437E1156695D478CC96E68B553828CAB6632FB873A2C129A531F002107`
+- **Manually**: download the APK from the [latest release](https://github.com/nox-atlas/seance/releases/latest).
 
 Only download Séance from this page. SHA-256 fingerprint of the app certificate:
 
@@ -45,7 +45,7 @@ Only download Séance from this page. SHA-256 fingerprint of the app certificate
 - Add-on links are stored in that file. If they contain a personal key, the key is there too.
 - Linking uses the device's Google services. If they refuse, as on some TVs, Séance shows a QR code that opens Google's page. Only approve a code that is displayed in Séance, on your own device.
 
-Details: [privacy policy](https://zbenali.github.io/seance/confidentialite.html).
+Details: [privacy policy](https://nox-atlas.github.io/seance/confidentialite.html).
 
 ## Build
 

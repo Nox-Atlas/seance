@@ -28,8 +28,8 @@ L'interface existe en français, en anglais et en arabe, avec un affichage de dr
 Android 8 ou plus récent.
 
 - **Avec F-Droid** (mises à jour proposées automatiquement) : ajoute ce dépôt dans F-Droid, « Paramètres », « Dépôts » :
-  `https://zbenali.github.io/seance/fdroid/repo?fingerprint=9A15E0437E1156695D478CC96E68B553828CAB6632FB873A2C129A531F002107`
-- **À la main** : télécharge l'APK de la [dernière version](https://github.com/zbenali/seance/releases/latest).
+  `https://nox-atlas.github.io/seance/fdroid/repo?fingerprint=9A15E0437E1156695D478CC96E68B553828CAB6632FB873A2C129A531F002107`
+- **À la main** : télécharge l'APK de la [dernière version](https://github.com/nox-atlas/seance/releases/latest).
 
 Ne télécharge Séance que depuis cette page. Empreinte SHA-256 du certificat de l'app :
 
@@ -45,7 +45,7 @@ Ne télécharge Séance que depuis cette page. Empreinte SHA-256 du certificat d
 - Les liens d'addons sont dans ce fichier. S'ils contiennent une clé personnelle, elle y est aussi.
 - L'association passe par les services Google de l'appareil. S'ils refusent, comme sur certaines TV, Séance affiche un QR code qui mène à la page Google. Ne valide un code que s'il s'affiche dans Séance, sur ton propre appareil.
 
-Détails : [règles de confidentialité](https://zbenali.github.io/seance/confidentialite.html).
+Détails : [règles de confidentialité](https://nox-atlas.github.io/seance/confidentialite.html).
 
 ## Compiler
 
