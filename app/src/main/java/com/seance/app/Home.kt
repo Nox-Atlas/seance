@@ -127,7 +127,8 @@ fun HomeScreen() {
     val scope = rememberCoroutineScope()
 
     val state = rememberLazyListState()
-    LaunchedEffect(rev, user) {
+    val scores by Ratings.rev.collectAsStateWithLifecycle()
+    LaunchedEffect(rev, user, scores / 20) {
         val atTop = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
         d.resumes = Repo.io { resumes() }
         val mine = Repo.io { favs(MOVIE) + favs(SERIES) }
@@ -156,18 +157,25 @@ fun HomeScreen() {
             }
             d.rev = rev
         }
-        val (plat, rest) = d.shelves.filter { it.id !in setOf("mine", "lr", "lf") }.partition { it.id.startsWith("plat") }
-        d.shelves = plat + live + (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", tr(R.string.my_list), mine))) + rest
+        val (plat, rest) = d.shelves.filter { it.id !in setOf("mine", "lr", "lf", "top$MOVIE", "top$SERIES") }.partition { it.id.startsWith("plat") }
+        // Candidats aux « mieux notés » : les ajouts récents des plateformes, puis ceux du catalogue.
+        val pool = if (Ratings.key.isEmpty()) emptyList() else listOf(MOVIE, SERIES).map { kind ->
+            kind to Repo.io { PLATFORMS.flatMap { (_, words) -> recentIn(kind, Parse.platform(cats(kind), words, java.util.Locale.getDefault().language.uppercase()).map { it.id }, 80) } + recent(kind, 200) }.distinctBy { it.id }
+        }
+        val top = pool.map { (kind, l) -> Shelf("top$kind", tr(if (kind == MOVIE) R.string.top_movies else R.string.top_series), Ratings.best(l, 24)) }.filter { it.items.size >= 4 }
+        d.shelves = plat + top + live + (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", tr(R.string.my_list), mine))) + rest
         if (d.hero == null) d.hero = (plat.firstOrNull() ?: d.shelves.firstOrNull { it.id == "m" } ?: d.shelves.firstOrNull { it.items.first().kind != LIVE })?.items?.firstOrNull()
         d.loaded = true
+        // Films et séries en alternance, pour que les deux rangées apparaissent ensemble.
+        if (pool.isNotEmpty()) Ratings.fill(pool.map { it.second }.let { l -> (0 until (l.maxOfOrNull { it.size } ?: 0)).flatMap { k -> l.mapNotNull { it.getOrNull(k) } } })
         // Un rayon ajouté en tête resterait caché au-dessus de l'écran.
         if (atTop) state.requestScrollToItem(0)
         // La carte ciblée a pu disparaître : la sélection remonte en haut.
         val k = entry.pending ?: entry.last ?: return@LaunchedEffect
         val n = k.substringAfter(':').toIntOrNull() ?: return@LaunchedEffect
         val left = when (val shelf = k.substringBefore(':')) { "r" -> d.resumes.size; "mine", "lf", "lr" -> d.shelves.firstOrNull { it.id == shelf }?.items?.size ?: 0; else -> return@LaunchedEffect }
-        val top = if (d.resumes.isNotEmpty()) "r:0" else d.shelves.firstOrNull()?.let { "${it.id}:0" }
-        if (tv && n >= left && top != null) { state.scrollToItem(0); entry.pending = top }
+        val first = if (d.resumes.isNotEmpty()) "r:0" else d.shelves.firstOrNull()?.let { "${it.id}:0" }
+        if (tv && n >= left && first != null) { state.scrollToItem(0); entry.pending = first }
     }
     HeroLoader(d)
 
@@ -258,8 +266,12 @@ fun FavBtn(i: Item, key: String? = null) {
 fun HeroText(i: Item, info: Info?) {
     val tv = LocalTv.current
     T(i.name, if (tv) 30.sp else 46.sp, weight = FontWeight.ExtraBold, lines = 2)
-    val meta = listOf(when (i.kind) { SERIES -> tr(R.string.one_series); LIVE -> tr(R.string.live); else -> tr(R.string.one_movie) }, info?.year ?: i.year, info?.duration.orEmpty(), info?.genre.orEmpty(), (info?.rating ?: i.rating).let { if (it.isEmpty()) "" else "$it/10" }).filter { it.isNotEmpty() }
+    // Le délai évite d'interroger OMDb pour chaque affiche survolée à la télécommande.
+    val score by produceState<Score?>(null, i, info?.original) { value = null; kotlinx.coroutines.delay(700); value = Ratings.of(i, info?.year.orEmpty(), info?.original.orEmpty()) }
+    val s = score?.takeIf { !it.empty }
+    val meta = listOf(when (i.kind) { SERIES -> tr(R.string.one_series); LIVE -> tr(R.string.live); else -> tr(R.string.one_movie) }, info?.year ?: i.year, info?.duration.orEmpty(), info?.genre.orEmpty(), if (s != null) "" else (info?.rating ?: i.rating).let { if (it.isEmpty()) "" else "$it/10" }).filter { it.isNotEmpty() }
     T(meta.joinToString("  "), if (tv) 13.sp else 16.sp, weight = FontWeight.SemiBold, lines = 1)
+    if (s != null) T(listOf(if (s.imdb.isEmpty()) "" else "IMDb ${s.imdb}/10", if (s.rt.isEmpty()) "" else "Rotten Tomatoes ${s.rt}").filter { it.isNotEmpty() }.joinToString("   "), if (tv) 13.sp else 16.sp, Accent, weight = FontWeight.Bold, lines = 1)
     val plot = info?.plot ?: i.plot
     if (plot.isNotEmpty()) T(plot, if (tv) 13.sp else 17.sp, lines = 3)
 }

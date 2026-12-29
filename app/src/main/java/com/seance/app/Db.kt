@@ -8,7 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 
 private const val COLS = "kind,id,name,cat,icon,ext,epg,rating,year,backdrop,plot,url,added"
 
-class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHelper(c, "seance.db", null, 3) {
+class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHelper(c, "seance.db", null, 4) {
     init { setWriteAheadLoggingEnabled(true) }
 
     override fun onCreate(d: SQLiteDatabase) {
@@ -21,8 +21,9 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
         d.execSQL("CREATE INDEX i_epg ON epg(ch,s)")
         d.execSQL("CREATE TABLE fav(kind INTEGER,id TEXT,at INTEGER,PRIMARY KEY(kind,id))")
         d.execSQL("CREATE TABLE progress(kind INTEGER,id TEXT,series TEXT,title TEXT,sub TEXT,icon TEXT,ext TEXT,url TEXT,pos INTEGER,dur INTEGER,at INTEGER,PRIMARY KEY(kind,id))")
-        v2(d); v3(d)
+        v2(d); v3(d); v4(d)
     }
+    private fun v4(d: SQLiteDatabase) = d.execSQL("CREATE TABLE score(k TEXT PRIMARY KEY,imdb TEXT,rt TEXT,votes INTEGER,at INTEGER)")
     /** Journal des choix de l'utilisateur, seule chose partagée entre appareils. */
     private fun v3(d: SQLiteDatabase) {
         d.execSQL("CREATE TABLE journal(k TEXT PRIMARY KEY,at INTEGER,v TEXT)")
@@ -42,6 +43,7 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
     override fun onUpgrade(d: SQLiteDatabase, a: Int, b: Int) {
         if (a < 2) { d.execSQL("DROP INDEX IF EXISTS i_pos"); d.execSQL("DROP INDEX IF EXISTS i_new"); v2(d) }
         if (a < 3) v3(d)
+        if (a < 4) v4(d)
     }
 
     /** Sans adresse de lecture : elle peut contenir des identifiants. */
@@ -178,6 +180,10 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
     fun recent(kind: Int, n: Int) = all("SELECT $COLS FROM item WHERE kind=$kind AND ${open(kind)} ORDER BY added DESC LIMIT $n", f = ::item)
     fun recentIn(kind: Int, cats: List<String>, n: Int) = if (cats.isEmpty()) emptyList() else
         all("SELECT $COLS FROM item WHERE kind=$kind AND cat IN (${cats.joinToString(",") { "?" }}) ORDER BY added DESC LIMIT $n", *cats.toTypedArray(), f = ::item)
+    /** Note gardée et sa date ; une note périmée (un mois, deux semaines si inconnue) est redemandée. */
+    fun score(k: String): Pair<Score, Long>? = all("SELECT imdb,rt,votes,at FROM score WHERE k=?", k) { Score(it.getString(0), it.getString(1), it.getInt(2)) to it.getLong(3) }.firstOrNull()
+        ?.takeIf { System.currentTimeMillis() - it.second < (if (it.first.empty) 14 else 30) * 86_400_000L }
+    fun saveScore(k: String, s: Score) = writableDatabase.execSQL("INSERT OR REPLACE INTO score VALUES(?,?,?,?,?)", arrayOf<Any>(k, s.imdb, s.rt, s.votes, System.currentTimeMillis()))
     fun get(kind: Int, id: String) = all("SELECT $COLS FROM item WHERE kind=$kind AND id=?", id, f = ::item).firstOrNull()
 
     fun search(text: String, kind: Int, n: Int): List<Item> {

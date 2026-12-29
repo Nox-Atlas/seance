@@ -84,6 +84,7 @@ fun SettingsScreen() {
         Btn(tr(R.string.streaming_addons), key = "addons") { nav.push(Screen.Addons) }
         Btn(tr(R.string.device_sync), key = "cloud") { nav.push(Screen.CloudSync) }
         Btn(tr(R.string.update_catalogue), key = "sync") { Repo.sync() }
+        RatingsKey()
         if (Texts.selectable) {
             val c = androidx.compose.ui.platform.LocalContext.current
             val cur = remember { Texts.chosen(c) }
@@ -98,4 +99,21 @@ fun SettingsScreen() {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn(tr(R.string.cancel), key = "no") { ask = false }; Btn(tr(R.string.log_out_confirm), primary = true, key = "yes") { Repo.logout() } }
         }
     }
+}
+
+@Composable
+private fun RatingsKey() {
+    var key by remember { mutableStateOf(Ratings.key) }
+    var state by remember { mutableStateOf(if (Ratings.key.isEmpty()) "" else tr(R.string.omdb_on)) }
+    var busy by remember { mutableStateOf(false) }
+    fun save() {
+        if (busy) return
+        busy = true
+        Repo.scope.launch { state = Ratings.setKey(key) ?: if (Ratings.key.isEmpty()) "" else tr(R.string.omdb_on); busy = false }
+    }
+    T(tr(R.string.omdb_title), 18.sp, weight = FontWeight.Bold)
+    T(tr(R.string.omdb_help), color = Sub)
+    Field(key, { key = it }, tr(R.string.omdb_key), Modifier.widthIn(max = 460.dp).fillMaxWidth(), action = ImeAction.Done) { save() }
+    Btn(tr(R.string.save), key = "omdb") { save() }
+    if (state.isNotEmpty()) T(state, color = Sub)
 }

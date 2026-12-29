@@ -255,4 +255,12 @@
     <string name="th_doc">وثائقيات</string>
     <string name="th_music">موسيقى</string>
     <string name="th_faith">دين</string>
+    <string name="top_movies">أعلى الأفلام تقييمًا</string>
+    <string name="top_series">أعلى المسلسلات تقييمًا</string>
+    <string name="omdb_title">تقييمات IMDb و Rotten Tomatoes</string>
+    <string name="omdb_help">التقييمات من OMDb ‏(CC BY-NC 4.0). أنشئ مفتاحًا مجانيًا على omdbapi.com/apikey.aspx ‏(1000 عنوان يوميًا)، فعّله من البريد ثم أدخله هنا.</string>
+    <string name="omdb_key">مفتاح OMDb</string>
+    <string name="save">حفظ</string>
+    <string name="omdb_on">تم حفظ المفتاح. تكتمل التقييمات مع الاستخدام.</string>
+    <string name="omdb_refused">رفض OMDb هذا المفتاح، أو بلغت حد اليوم.</string>
 </resources>

@@ -34,6 +34,7 @@ data class Episode(val id: String, val season: Int, val num: Int, val title: Str
 data class Info(
     val plot: String = "", val genre: String = "", val year: String = "", val duration: String = "",
     val rating: String = "", val backdrop: String = "", val cast: String = "", val episodes: List<Episode> = emptyList(),
+    val original: String = "",
 )
 
 /** Un élément lisible : film ou épisode. */

@@ -255,4 +255,12 @@
     <string name="th_doc">Documentaries</string>
     <string name="th_music">Music</string>
     <string name="th_faith">Religion</string>
+    <string name="top_movies">Top rated movies</string>
+    <string name="top_series">Top rated series</string>
+    <string name="omdb_title">IMDb and Rotten Tomatoes ratings</string>
+    <string name="omdb_help">Ratings come from OMDb (CC BY-NC 4.0). Create a free key on omdbapi.com/apikey.aspx (1,000 titles a day), activate it from the e-mail, then enter it here.</string>
+    <string name="omdb_key">OMDb key</string>
+    <string name="save">Save</string>
+    <string name="omdb_on">Key saved. Ratings are filled in as you browse.</string>
+    <string name="omdb_refused">OMDb refused this key, or today\'s limit is reached.</string>
 </resources>

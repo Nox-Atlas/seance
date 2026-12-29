@@ -160,7 +160,7 @@ object Parse {
         year = year(i.s("releasedate", "releaseDate", "release_date", "year")),
         duration = i.s("duration_secs").toLongOrNull()?.takeIf { it > 0 }?.let { minutes(it / 60) } ?: "",
         rating = i.s("rating").takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 }.orEmpty(),
-        backdrop = i.s("backdrop_path"), cast = i.s("cast", "actors"),
+        backdrop = i.s("backdrop_path"), cast = i.s("cast", "actors"), original = i.s("o_name"),
     )
 
     fun minutes(m: Long) = if (m >= 60) tr(R.string.hours_minutes, m / 60, (m % 60).toString().padStart(2, '0')) else tr(R.string.minutes, m)
