@@ -2,6 +2,12 @@
 
 [English](CHANGELOG.md)
 
+## 0.9.0 (30/12/2026)
+- Films et séries : parcourir par genre, trier par récents, mieux notés ou A–Z, avec en tête les rayons Reprendre, Ma liste, ajouts récents et mieux notés. Les catégories restent accessibles.
+- Un écran des langues est proposé une fois, pour masquer les pays et les langues que vous ne regardez pas. Modifiable à tout moment.
+- « Reprendre », à l'accueil, comprend désormais les chaînes regardées récemment. Un appui long sur une carte la retire.
+- Accueil : Ma liste et les ajouts récents passent en premier. Avec une clé OMDb, un rayon « Pour ce soir » change chaque jour.
+
 ## 0.8.0 (30/12/2026)
 - Un nouvel appareil peut se connecter avec Google au premier lancement : abonnement, clé OMDb et langue reviennent avec le reste, sans rien saisir.
 - « Modifier mes identifiants IPTV » dans Réglages, sans se déconnecter. Sur le même serveur, favoris et reprises sont gardés.

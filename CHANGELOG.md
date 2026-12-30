@@ -2,6 +2,12 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.9.0 (2026-12-30)
+- Movies and series: browse by genre, sort by newest, top rated or A–Z, with rows for Resume, My list, new releases and top rated at the top. Categories are still there.
+- A language screen is offered once, to hide the countries and languages you do not watch. You can change it at any time.
+- Resume on the home screen now includes the channels you watched recently. Press and hold a card to drop it.
+- Home: My list and recent additions come first. With an OMDb key, a "For tonight" row changes every day.
+
 ## 0.8.0 (2026-12-30)
 - A new device can sign in with Google on first launch: your subscription, OMDb key and language come back with the rest, with nothing to type.
 - "Change my subscription details" in Settings, without signing out. On the same server, favourites and playback positions are kept.
