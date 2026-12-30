@@ -101,10 +101,10 @@ object Ratings {
     /** Null : clé acceptée et enregistrée. Sinon le message à afficher. */
     suspend fun setKey(k: String): String? {
         val v = k.trim()
-        if (v.isEmpty()) { Repo.secret("omdb", null); rev.update { it + 1 }; return null }
+        if (v.isEmpty()) { Repo.secret("omdb", null); Repo.stamp("omdb_at"); Cloud.changed(Settings.OMDB); rev.update { it + 1 }; return null }
         return try {
             withContext(Dispatchers.IO) { ask(v, MOVIE, Title("Inception", "2010")) }
-            Repo.secret("omdb", v); stopped = 0; rev.update { it + 1 }; null
+            Repo.secret("omdb", v); Repo.stamp("omdb_at"); Cloud.changed(Settings.OMDB); stopped = 0; rev.update { it + 1 }; null
         } catch (e: Refused) { tr(R.string.omdb_refused)
         } catch (e: Exception) { Repo.friendly(e) }
     }

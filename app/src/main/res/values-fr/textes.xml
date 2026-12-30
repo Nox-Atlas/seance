@@ -92,7 +92,7 @@
     <string name="fav_remove">Retirer des favoris</string>
     <string name="fav_add">Ajouter aux favoris</string>
     <string name="fill_all">Remplis tous les champs.</string>
-    <string name="login_intro">Connecte ton abonnement. Tes identifiants restent chiffrés sur cet appareil.</string>
+    <string name="login_intro">Connecte ton abonnement. Tes identifiants restent chiffrés sur cet appareil, et ne vont dans ton Drive que si tu relies Google.</string>
     <string name="m3u_link">Lien M3U</string>
     <string name="playlist_link">Lien de la liste</string>
     <string name="server_hint">Serveur (http://adresse:port)</string>
@@ -227,7 +227,7 @@
     <string name="enabled">Activé</string>
     <string name="disabled">Désactivé</string>
     <string name="sync">Synchronisation</string>
-    <string name="sync_text">Addons, listes, reprises, catégories masquées et intros suivent sur tous tes appareils associés au même compte Google. Séance range ces données dans le fichier seance-synchro.json de ton Drive et n\'a accès à aucun autre fichier. Tes identifiants IPTV restent sur chaque appareil.</string>
+    <string name="sync_text">Addons, listes, reprises, catégories masquées et intros suivent sur tous tes appareils associés au même compte Google. Séance range ces données dans le fichier seance-synchro.json de ton Drive et n\'a accès à aucun autre fichier. Tes identifiants IPTV, ta clé OMDb et la langue suivent aussi : un nouvel appareil ne demande aucune saisie.</string>
     <string name="sync_no_google">La synchronisation demande les services Google, absents ou trop anciens sur cet appareil. Le reste de Séance fonctionne normalement.</string>
     <string name="scan_qr">Scanne ce QR code avec ton téléphone, puis vérifie que la page affiche ce code :</string>
     <string name="no_qr">Sans QR code, ouvre %1$s et saisis-le.</string>
@@ -263,4 +263,11 @@
     <string name="save">Enregistrer</string>
     <string name="omdb_on">Clé enregistrée. Les notes se complètent au fil de l’utilisation.</string>
     <string name="omdb_refused">OMDb refuse cette clé, ou le quota du jour est atteint.</string>
+    <string name="restore_google">Se connecter avec Google</string>
+    <string name="restore_hint">Tu utilises déjà Séance sur un autre appareil ? Ton abonnement et tes réglages reviennent tout seuls.</string>
+    <string name="restore_text">Choisis le compte Google de ton autre appareil. Séance cherche sa sauvegarde dans ton Drive.</string>
+    <string name="restore_nothing">Aucune sauvegarde avec un abonnement sur ce compte. Mets à jour et ouvre Séance sur ton autre appareil, ou saisis tes identifiants ici.</string>
+    <string name="manual_entry">Saisir mes identifiants</string>
+    <string name="change_account">Modifier mes identifiants IPTV</string>
+    <string name="change_text">Tes réglages sont gardés. Sur le même serveur, favoris et reprises aussi. Tes autres appareils reliés reçoivent les nouveaux identifiants.</string>
 </resources>

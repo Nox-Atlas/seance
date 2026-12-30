@@ -226,5 +226,15 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
         .distinctBy { if (it.play.kind != MOVIE) "s" + it.play.series else "m" + it.play.id }
         .filter { it.dur > 0 && it.pos > 30_000 && it.pos < it.dur * 95 / 100 }.take(20)
 
+    /** Nouveaux identifiants : le catalogue est à recharger ; les choix liés aux numéros du fournisseur ne restent que chez le même serveur. */
+    fun switchAccount(same: Boolean) {
+        val d = writableDatabase
+        listOf("item", "cat", "episode", "epg").forEach { d.delete(it, null, null) }
+        if (same) return
+        d.delete("fav", null, null); d.delete("hidden", null, null)
+        d.delete("progress", "kind<>$ADDON", null); d.delete("intro", "season NOT LIKE '@%'", null)
+        journal().keys.filterNot(Doc::shared).forEach { d.delete("journal", "k=?", arrayOf(it)) }
+    }
+
     fun wipe() { listOf("item", "cat", "episode", "epg", "fav", "progress", "hidden", "intro", "journal").forEach { writableDatabase.delete(it, null, null) } }
 }

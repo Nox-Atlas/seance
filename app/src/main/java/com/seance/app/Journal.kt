@@ -41,3 +41,27 @@ class Doc(val common: Map<String, Rec> = emptyMap(), val accounts: Map<String, M
     }
     fun same(o: Doc) = common == o.common && accounts.filterValues { it.isNotEmpty() } == o.accounts.filterValues { it.isNotEmpty() }
 }
+
+/**
+ * Réglages rangés à part du journal : les identifiants et la clé ne sont gardés que chiffrés sur l'appareil.
+ * Ils voyagent dans la partie commune du fichier, sous des clés « c: ».
+ */
+object Settings {
+    const val ACCOUNT = "c:account"
+    const val OMDB = "c:omdb"
+    const val LANGUAGE = "c:lang"
+    fun mine(k: String) = k.startsWith("c:")
+
+    fun pack(a: Account): String = JSONObject().put("s", a.server).put("u", a.user).put("p", a.pass).put("m", a.m3u).toString()
+    fun account(v: String?): Account? = runCatching {
+        val o = JSONObject(v!!)
+        Account(o.getString("s"), o.getString("u"), o.getString("p"), o.getString("m")).takeIf { it.server.isNotEmpty() || it.m3u.isNotEmpty() }
+    }.getOrNull()
+
+    /** Ce que l'appareil propose à la sauvegarde. Un appareil vide ne propose rien, donc n'écrase rien. Date 1 : réglage antérieur à la synchro. */
+    fun records(account: String?, accountAt: Long, omdb: String?, omdbAt: Long, lang: String?, langAt: Long): Map<String, Rec> = buildMap {
+        if (account != null) put(ACCOUNT, Rec(accountAt.coerceAtLeast(1), account))
+        if (!omdb.isNullOrEmpty() || omdbAt > 0) put(OMDB, Rec(omdbAt.coerceAtLeast(1), omdb?.ifEmpty { null }))
+        if (!lang.isNullOrEmpty()) put(LANGUAGE, Rec(langAt.coerceAtLeast(1), lang))
+    }
+}

@@ -325,7 +325,7 @@ fun AddonsScreen() {
 }
 
 @Composable
-fun CloudScreen() {
+fun CloudScreen(leave: (() -> Unit)? = null) {
     val s by Cloud.state.collectAsStateWithLifecycle()
     val entry = LocalEntry.current
     val tv = LocalTv.current
@@ -336,9 +336,9 @@ fun CloudScreen() {
     LaunchedEffect(s.ask) { s.ask?.let { Cloud.shown(); window.launch(IntentSenderRequest.Builder(it.intentSender).build()) } }
     if (tv) LaunchedEffect(s.linked, s.code != null) { entry.pending = if (s.code != null) "cl:no" else if (s.linked) "cl:now" else "cl:go" }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = side(), vertical = 16.dp).widthIn(max = 760.dp), Arrangement.spacedBy(14.dp)) {
-        Back()
-        T(tr(R.string.sync), 28.sp, weight = FontWeight.ExtraBold)
-        T(tr(R.string.sync_text), color = Sub)
+        if (leave == null) Back() else { androidx.activity.compose.BackHandler { leave() }; Btn(tr(R.string.manual_entry), Icons.AutoMirrored.Rounded.ArrowBack, key = "cl:back") { leave() } }
+        T(tr(if (leave == null) R.string.sync else R.string.restore_google), 28.sp, weight = FontWeight.ExtraBold)
+        T(tr(if (leave == null) R.string.sync_text else R.string.restore_text), color = Sub)
         when {
             !Cloud.ready -> T(tr(R.string.sync_no_google), color = Warn)
             s.code != null -> {
@@ -358,6 +358,7 @@ fun CloudScreen() {
                 }
             }
             s.linked -> {
+                if (leave != null && s.nothing && !s.busy) T(tr(R.string.restore_nothing), color = Warn)
                 T(if (s.busy) tr(R.string.syncing) else if (s.last > 0) tr(R.string.synced_at, Texts.time(s.last)) else tr(R.string.linked))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Btn(tr(R.string.sync_now), primary = true, key = "cl:now") { scope.launch { Cloud.sync() } }; Btn(tr(R.string.unlink), key = "cl:out") { Cloud.disconnect() } }
             }

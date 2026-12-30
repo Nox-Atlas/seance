@@ -76,6 +76,7 @@ sealed interface Screen {
     data object AddonSearch : Screen
     data object Addons : Screen
     data object CloudSync : Screen
+    data object EditAccount : Screen
 }
 
 class Nav {
@@ -200,6 +201,7 @@ private fun Root(light: Boolean, asked: String?, done: () -> Unit, immersive: (B
                     is Screen.AddonSearch -> AddonSearchScreen()
                     is Screen.Addons -> AddonsScreen()
                     is Screen.CloudSync -> CloudScreen()
+                    is Screen.EditAccount -> LoginScreen { nav.pop() }
                 }
             }
             if (s is Screen.Root && !nav.full) TopBar(s.tab)

@@ -92,7 +92,7 @@
     <string name="fav_remove">Remove from favourites</string>
     <string name="fav_add">Add to favourites</string>
     <string name="fill_all">Fill in all the fields.</string>
-    <string name="login_intro">Connect your subscription. Your login details stay encrypted on this device.</string>
+    <string name="login_intro">Connect your subscription. Your credentials stay encrypted on this device, and go to your Drive only if you link Google.</string>
     <string name="m3u_link">M3U link</string>
     <string name="playlist_link">Playlist link</string>
     <string name="server_hint">Server (http://address:port)</string>
@@ -227,7 +227,7 @@
     <string name="enabled">On</string>
     <string name="disabled">Off</string>
     <string name="sync">Sync</string>
-    <string name="sync_text">Add-ons, lists, playback positions, hidden categories and intros follow you on all devices linked to the same Google account. Séance stores this data in the seance-synchro.json file in your Drive and cannot access any other file. Your IPTV login details stay on each device.</string>
+    <string name="sync_text">Add-ons, lists, playback positions, hidden categories and intros follow you on all devices linked to the same Google account. Séance stores this data in the seance-synchro.json file in your Drive and cannot access any other file. Your IPTV login details, your OMDb key and the language follow too, so a new device needs no typing.</string>
     <string name="sync_no_google">Sync needs Google services, which are missing or too old on this device. The rest of Séance works normally.</string>
     <string name="scan_qr">Scan this QR code with your phone, then check that the page shows this code:</string>
     <string name="no_qr">Without the QR code, open %1$s and enter it.</string>
@@ -263,4 +263,11 @@
     <string name="save">Save</string>
     <string name="omdb_on">Key saved. Ratings are filled in as you browse.</string>
     <string name="omdb_refused">OMDb refused this key, or today\'s limit is reached.</string>
+    <string name="restore_google">Sign in with Google</string>
+    <string name="restore_hint">Already using Séance on another device? Your subscription and settings come back by themselves.</string>
+    <string name="restore_text">Choose the Google account used on your other device. Séance looks for its backup in your Drive.</string>
+    <string name="restore_nothing">No backup with a subscription in this account. Update and open Séance on your other device, or enter your details here.</string>
+    <string name="manual_entry">Enter my details</string>
+    <string name="change_account">Change my subscription details</string>
+    <string name="change_text">Your settings are kept. On the same server, favourites and positions are kept too. Your other linked devices get the new details.</string>
 </resources>

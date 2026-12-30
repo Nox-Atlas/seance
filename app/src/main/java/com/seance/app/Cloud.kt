@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit
 /** Synchronisation par un fichier du Google Drive de l'utilisateur. */
 object Cloud {
     data class Code(val code: String, val url: String) { val link get() = "$url?user_code=$code" }
-    data class State(val linked: Boolean = false, val ask: PendingIntent? = null, val code: Code? = null, val busy: Boolean = false, val last: Long = 0, val error: String? = null)
+    data class State(val linked: Boolean = false, val ask: PendingIntent? = null, val code: Code? = null, val busy: Boolean = false, val last: Long = 0, val error: String? = null, val nothing: Boolean = false)
     val state = MutableStateFlow(State())
     /** Faux sur les appareils sans services Google : l'association passe alors par un code. */
     val services by lazy { GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(Repo.context()) == ConnectionResult.SUCCESS }
@@ -215,11 +215,14 @@ object Cloud {
             if (!state.value.linked) return
             state.value = state.value.copy(busy = true)
             try {
+                val before = Repo.account.value
                 val got = withContext(Dispatchers.IO) { try { exchange() } catch (e: Refused) { if (e.code != 401) throw e; renew(); exchange() } }
                 if (got.any { it.startsWith("a:") }) { Addons.forget(); Addons.reload() }
                 if (got.any { it.startsWith("h:") }) Repo.catalogChanged()
                 if (got.isNotEmpty()) Repo.touch()
-                state.value = state.value.copy(busy = false, last = System.currentTimeMillis(), error = null)
+                val none = Repo.account.value == null
+                if (!none && Repo.account.value != before) { Addons.forget(); Addons.reload(); Repo.sync() }
+                state.value = state.value.copy(busy = false, last = System.currentTimeMillis(), error = null, nothing = none)
             } catch (e: kotlinx.coroutines.CancellationException) { state.value = state.value.copy(busy = false); throw e
             } catch (e: Exception) { state.value = state.value.copy(busy = false, error = Repo.friendly(e)) }
         }
@@ -227,21 +230,26 @@ object Cloud {
 
     private suspend fun exchange(): Set<String> {
         val auth = "Bearer " + token()
-        val a = Repo.account.value ?: return emptySet()
+        val before = Repo.account.value
         val l = JSONObject(call(Request.Builder().header("Authorization", auth).url(FILES.toHttpUrl().newBuilder().addQueryParameter("spaces", "drive").addQueryParameter("q", "name='$NAME' and trashed=false").addQueryParameter("orderBy", "createdTime").addQueryParameter("fields", "files(id,md5Checksum)").build()).build())).getJSONArray("files")
         val files = (0 until l.length()).map { l.getJSONObject(it).let { f -> f.getString("id") to f.optString("md5Checksum") } }
-        if (!dirty && files.size == 1 && files[0].second == seen) return emptySet()
+        if (before != null && !dirty && files.size == 1 && files[0].second == seen) return emptySet()
         // Un changement fait pendant l'échange repassera au prochain tour.
         dirty = false
         try {
             var remote = Doc()
             // Deux appareils associés au même instant peuvent avoir créé chacun leur fichier.
             for (f in files) remote = Doc.merge(remote, Doc.parse(call(Request.Builder().header("Authorization", auth).url("$FILES/${f.first}?alt=media").build())))
+            if (Repo.account.value != before) return emptySet()
+            // Sur un appareil neuf, le compte est restauré avant de reprendre ce qui lui est propre.
+            Repo.restore(remote.common)
+            // Sans compte, rien à reprendre ni à envoyer : la sauvegarde reste telle quelle.
+            val a = Repo.account.value ?: return emptySet()
             val h = account(a)
-            val local = Repo.io { journal() }
-            val mine = Doc(local.filterKeys(Doc::shared), mapOf(h to local.filterKeys { !Doc.shared(it) }))
+            val local = Repo.io { journal() }.filterKeys { !Settings.mine(it) }
+            val mine = Doc(local.filterKeys(Doc::shared) + Repo.settings(), mapOf(h to local.filterKeys { !Doc.shared(it) }))
             val all = Doc.merge(mine, remote)
-            val news = Doc.missing(mine.common, all.common) + Doc.missing(mine.accounts.getValue(h), all.accounts[h].orEmpty())
+            val news = (Doc.missing(mine.common, all.common) + Doc.missing(mine.accounts.getValue(h), all.accounts[h].orEmpty())).filterKeys { !Settings.mine(it) }
             if (Repo.account.value != a) return emptySet()
             if (news.isNotEmpty()) Repo.io { apply(news) }
             seen = if (files.size == 1 && all.same(remote)) files[0].second else {

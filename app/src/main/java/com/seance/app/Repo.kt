@@ -60,13 +60,11 @@ private class Vault(c: Context) {
         prefs.edit().putString(k, Base64.encodeToString(c.iv + c.doFinal(v.toByteArray()), Base64.NO_WRAP)).apply()
     }
     fun load(): Account? = runCatching {
-        val o = JSONObject(get("a") ?: return null)
-        Account(o.getString("s"), o.getString("u"), o.getString("p"), o.getString("m"))
+        Settings.account(get("a"))
     }.getOrNull()
     fun save(a: Account?) {
         if (a == null) { prefs.edit().clear().apply(); return }
-        val o = JSONObject().put("s", a.server).put("u", a.user).put("p", a.pass).put("m", a.m3u)
-        put("a", o.toString())
+        put("a", Settings.pack(a))
     }
 }
 
@@ -205,12 +203,80 @@ object Repo {
                 }
             }
             if (!a.isM3u) auth(a)
-            db.wipe(); infos.evictAll(); epgs.evictAll(); prefs.edit().remove("guide2").apply()
-            vault.save(a)
-            account.value = a
+            val old = account.value
+            if (old != null) replace(old, a, System.currentTimeMillis())
+            else {
+                db.wipe(); infos.evictAll(); epgs.evictAll(); prefs.edit().remove("guide2").apply()
+                vault.save(a)
+                stamp("a_at")
+                account.value = a
+            }
             Addons.forget(); Addons.reload()
+            Cloud.changed(Settings.ACCOUNT)
             null
         } catch (e: Exception) { friendly(e) }
+    }
+
+    fun stamp(k: String, at: Long = System.currentTimeMillis()) = secret(k, at.toString())
+    fun stamped(k: String) = secret(k)?.toLongOrNull() ?: 0L
+
+    /** Réglages de cet appareil, tels qu'ils partent dans la sauvegarde. */
+    fun settings(): Map<String, Rec> = Settings.records(account.value?.let(Settings::pack), stamped("a_at"), secret("omdb"), stamped("omdb_at"), Texts.chosen(app), stamped("lang_at"))
+
+    /**
+     * Reprend ce que la sauvegarde a de plus récent. Des identifiants saisis après ceux de cet appareil les remplacent ;
+     * des identifiants plus anciens ne les écrasent jamais. Vrai si le compte vient de changer.
+     */
+    suspend fun restore(all: Map<String, Rec>): Boolean {
+        all[Settings.OMDB]?.let { if (it.at > stamped("omdb_at") && (it.v != null || secret("omdb") != null)) { secret("omdb", it.v); stamp("omdb_at", it.at); Ratings.rev.update { n -> n + 1 } } }
+        val r = all[Settings.ACCOUNT] ?: return false
+        val a = Settings.account(r.v) ?: return false
+        val old = account.value
+        if (old != null && (r.at <= stamped("a_at") || a == old)) return false
+        if (!a.isM3u) runCatching { auth(a) }
+        if (old != null) replace(old, a, r.at)
+        else {
+            vault.save(a)
+            stamp("a_at", r.at)
+            all[Settings.LANGUAGE]?.let { l -> l.v?.let { stamp("lang_at", l.at); scope.launch { Texts.choose(app, it) } } }
+            account.value = a
+        }
+        return true
+    }
+
+    private fun host(a: Account) = if (a.isM3u) null else a.server.toHttpUrlOrNull()?.host
+
+    /**
+     * Change d'identifiants sans déconnecter. Chez le même serveur, les numéros des titres restent les mêmes et tout est gardé.
+     * Ailleurs ils ne veulent plus rien dire : les favoris sont retrouvés par leur nom après le chargement du catalogue.
+     */
+    private suspend fun replace(old: Account, a: Account, at: Long) {
+        job?.cancel()
+        syncLock.withLock {
+            val same = host(old) != null && host(old) == host(a)
+            if (!same) {
+                val names = listOf(LIVE, MOVIE, SERIES).flatMap { db.favs(it) }.joinToString("\n") { "${it.kind}\t${it.name}" }
+                prefs.edit().putString("refav", names).remove("live_cats").remove("seen").remove("seen_at").apply()
+            }
+            db.switchAccount(same)
+            infos.evictAll(); epgs.evictAll(); prefs.edit().remove("guide2").remove("sync").apply()
+            vault.save(a)
+            stamp("a_at", at)
+            account.value = a
+        }
+    }
+
+    /** Remet en favoris, chez le nouveau fournisseur, les titres de même nom. */
+    private fun refavorite() {
+        val l = prefs.getString("refav", null) ?: return
+        if (listOf(LIVE, MOVIE, SERIES).all { db.count(it, null) == 0 }) return
+        l.split('\n').forEach { line ->
+            val kind = line.substringBefore('\t').toIntOrNull() ?: return@forEach
+            val name = line.substringAfter('\t')
+            db.search(name, kind, 30).firstOrNull { it.name == name }?.let { db.setFav(kind, it.id, true) }
+        }
+        prefs.edit().remove("refav").apply()
+        userRev.update { it + 1 }
     }
 
     fun logout() {
@@ -254,6 +320,7 @@ object Repo {
         }
         if (error != null) throw error
         prefs.edit().putLong("sync", System.currentTimeMillis()).apply()
+        refavorite()
     }
 
     private fun hash(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
@@ -298,6 +365,7 @@ object Repo {
             epgs.evictAll()
         }
         prefs.edit().putLong("sync", System.currentTimeMillis()).apply()
+        refavorite()
     }
 
     suspend fun info(i: Item): Info = withContext(Dispatchers.IO) {

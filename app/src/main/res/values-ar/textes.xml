@@ -92,7 +92,7 @@
     <string name="fav_remove">إزالة من المفضلة</string>
     <string name="fav_add">إضافة إلى المفضلة</string>
     <string name="fill_all">املأ جميع الحقول.</string>
-    <string name="login_intro">اربط اشتراكك. تبقى بيانات الدخول مشفّرة على هذا الجهاز.</string>
+    <string name="login_intro">اربط اشتراكك. تبقى بياناتك مشفرة على هذا الجهاز، ولا تُرسل إلى Drive إلا إذا ربطت Google.</string>
     <string name="m3u_link">رابط M3U</string>
     <string name="playlist_link">رابط القائمة</string>
     <string name="server_hint">الخادم (http://address:port)</string>
@@ -227,7 +227,7 @@
     <string name="enabled">مفعّلة</string>
     <string name="disabled">معطّلة</string>
     <string name="sync">المزامنة</string>
-    <string name="sync_text">تنتقل الإضافات والقوائم ومواضع المشاهدة والفئات المخفية والمقدمات بين جميع أجهزتك المرتبطة بحساب Google نفسه. يحفظ Séance هذه البيانات في ملف seance-synchro.json في Drive ولا يمكنه الوصول إلى أي ملف آخر. تبقى بيانات دخول IPTV على كل جهاز.</string>
+    <string name="sync_text">تنتقل الإضافات والقوائم ومواضع المشاهدة والفئات المخفية والمقدمات بين جميع أجهزتك المرتبطة بحساب Google نفسه. يحفظ Séance هذه البيانات في ملف seance-synchro.json في Drive ولا يمكنه الوصول إلى أي ملف آخر. وتنتقل أيضًا بيانات دخول IPTV ومفتاح OMDb واللغة، فلا يحتاج الجهاز الجديد إلى أي إدخال.</string>
     <string name="sync_no_google">تتطلب المزامنة خدمات Google، وهي غير موجودة أو قديمة جدًا على هذا الجهاز. تعمل بقية وظائف Séance بشكل طبيعي.</string>
     <string name="scan_qr">امسح رمز QR هذا بهاتفك، ثم تأكد من أن الصفحة تعرض هذا الرمز:</string>
     <string name="no_qr">بدون رمز QR، افتح %1$s وأدخل الرمز.</string>
@@ -263,4 +263,11 @@
     <string name="save">حفظ</string>
     <string name="omdb_on">تم حفظ المفتاح. تكتمل التقييمات مع الاستخدام.</string>
     <string name="omdb_refused">رفض OMDb هذا المفتاح، أو بلغت حد اليوم.</string>
+    <string name="restore_google">تسجيل الدخول باستخدام Google</string>
+    <string name="restore_hint">هل تستخدم Séance على جهاز آخر؟ يعود اشتراكك وإعداداتك تلقائيًا.</string>
+    <string name="restore_text">اختر حساب Google المستخدم على جهازك الآخر. يبحث Séance عن نسخته الاحتياطية في Drive.</string>
+    <string name="restore_nothing">لا توجد نسخة احتياطية تحتوي على اشتراك في هذا الحساب. حدّث Séance وافتحه على جهازك الآخر، أو أدخل بياناتك هنا.</string>
+    <string name="manual_entry">إدخال بياناتي</string>
+    <string name="change_account">تغيير بيانات الاشتراك</string>
+    <string name="change_text">تبقى إعداداتك. وعلى الخادم نفسه تبقى المفضلة ومواضع المشاهدة أيضًا. تصل البيانات الجديدة إلى أجهزتك المرتبطة الأخرى.</string>
 </resources>
