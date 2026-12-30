@@ -184,6 +184,12 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
     fun score(k: String): Pair<Score, Long>? = all("SELECT imdb,rt,votes,at FROM score WHERE k=?", k) { Score(it.getString(0), it.getString(1), it.getInt(2)) to it.getLong(3) }.firstOrNull()
         ?.takeIf { System.currentTimeMillis() - it.second < (if (it.first.empty) 14 else 30) * 86_400_000L }
     fun saveScore(k: String, s: Score) = writableDatabase.execSQL("INSERT OR REPLACE INTO score VALUES(?,?,?,?,?)", arrayOf<Any>(k, s.imdb, s.rt, s.votes, System.currentTimeMillis()))
+    fun scores() = all("SELECT k,imdb,rt,votes FROM score") { it.getString(0) to Score(it.getString(1), it.getString(2), it.getInt(3)) }.toMap()
+    private fun marks(l: List<String>) = l.joinToString(",") { "?" }
+    fun countIn(kind: Int, cats: List<String>) = if (cats.isEmpty()) 0 else count("SELECT count(*) FROM item WHERE kind=$kind AND cat IN (${marks(cats)})", *cats.toTypedArray())
+    /** Plusieurs catégories réunies, par nom ou les plus récentes d'abord. */
+    fun pageIn(kind: Int, cats: List<String>, az: Boolean, off: Int, n: Int) = if (cats.isEmpty()) emptyList() else
+        all("SELECT $COLS FROM item WHERE kind=$kind AND cat IN (${marks(cats)}) ORDER BY ${if (az) "norm" else "added DESC,pos"} LIMIT $n OFFSET $off", *cats.toTypedArray(), f = ::item)
     fun get(kind: Int, id: String) = all("SELECT $COLS FROM item WHERE kind=$kind AND id=?", id, f = ::item).firstOrNull()
 
     fun search(text: String, kind: Int, n: Int): List<Item> {
@@ -221,6 +227,12 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
     private val pc = "kind,id,series,title,sub,icon,ext,url,pos,dur,at"
     fun progress(kind: Int, id: String) = all("SELECT $pc FROM progress WHERE kind=$kind AND id=?", id, f = ::resume).firstOrNull()
     fun progressOf(series: String) = all("SELECT $pc FROM progress WHERE kind IN ($EPISODE,$ADDON) AND series=? ORDER BY at DESC", series, f = ::resume)
+    /** Sort un titre de « Reprendre » ; pour une série, tous ses épisodes. Le retrait suit la synchro. */
+    fun drop(p: Play) {
+        val f = { c: Cursor -> c.getString(0) }
+        val ids = if (p.kind == MOVIE || p.series.isEmpty()) listOf(p.id) else all("SELECT id FROM progress WHERE kind=${p.kind} AND series=?", p.series, f = f)
+        ids.forEach { writableDatabase.delete("progress", "kind=${p.kind} AND id=?", arrayOf(it)); mark("p:${p.kind}:$it", null) }
+    }
     /** À reprendre : ni à peine commencé ni terminé, une seule entrée par série. */
     fun resumes(addon: Boolean = false) = all("SELECT $pc FROM progress WHERE kind${if (addon) "=" else "<>"}$ADDON ORDER BY at DESC LIMIT 200", f = ::resume)
         .distinctBy { if (it.play.kind != MOVIE) "s" + it.play.series else "m" + it.play.id }

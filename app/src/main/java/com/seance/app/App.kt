@@ -67,6 +67,7 @@ enum class Tab(@androidx.annotation.StringRes val label: Int, val icon: ImageVec
 sealed interface Screen {
     data class Root(val tab: Tab, val channel: Item? = null) : Screen
     data object Filter : Screen
+    data object Languages : Screen
     data class Detail(val item: Item) : Screen
     data class Watch(val list: List<Play>, val index: Int, val pick: Stream? = null) : Screen
     data class StreamDetail(val meta: Meta) : Screen
@@ -192,6 +193,7 @@ private fun Root(light: Boolean, asked: String?, done: () -> Unit, immersive: (B
                         Tab.Settings -> SettingsScreen()
                     }
                     is Screen.Filter -> FilterScreen()
+                    is Screen.Languages -> LanguagesScreen()
                     is Screen.Detail -> DetailScreen(s.item)
                     is Screen.Watch -> WatchScreen(s.list, s.index, s.pick)
                     is Screen.StreamDetail -> DetailScreen(s.meta.item(), s.meta)

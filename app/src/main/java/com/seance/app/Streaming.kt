@@ -96,6 +96,19 @@ fun StreamingScreen() {
             launch { r.failed = false; try { r.items = Addons.page(r.addon, r.cat) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { r.failed = true } }
         }
     }
+    var asked by remember { mutableStateOf<Resume?>(null) }
+    val scope = rememberCoroutineScope()
+    asked?.let { r ->
+        DropDialog(r.play.title, { asked = null }) {
+            asked = null
+            val k = d.resumes.indexOf(r)
+            scope.launch {
+                Repo.drop(r.play)
+                d.resumes = d.resumes - r
+                entry.pending = if (d.resumes.isNotEmpty()) "sr:${k.coerceIn(0, d.resumes.lastIndex)}" else "st:find"
+            }
+        }
+    }
     val l = addons ?: return
     if (tv) LaunchedEffect(l.isEmpty()) { entry.default(if (l.isEmpty()) "st:first" else "st:find") }
     if (l.isEmpty()) return Message(tr(R.string.no_addons), tr(R.string.no_addons_text)) { Btn(tr(R.string.add_addon), Icons.Rounded.Add, true, "st:first") { nav.push(Screen.Addons) } }
@@ -111,7 +124,7 @@ fun StreamingScreen() {
                 }
             }
             if (d.resumes.isNotEmpty()) item("resume") {
-                Column { ShelfTitle(tr(R.string.resume)); ShelfRow(14.dp, d.resumes.first().play.id) { itemsIndexed(d.resumes, { _, r -> r.play.id }) { k, r -> ResumeCard(r, "sr:$k", if (tv) 170.dp else 250.dp, {}) { nav.push(Screen.StreamDetail(Addons.of(r))) } } } }
+                Column { ShelfTitle(tr(R.string.resume)); ShelfRow(14.dp, d.resumes.first().play.id) { itemsIndexed(d.resumes, { _, r -> r.play.id }) { k, r -> ResumeCard(r, "sr:$k", if (tv) 170.dp else 250.dp, {}, { asked = r }) { nav.push(Screen.StreamDetail(Addons.of(r))) } } } }
             }
             if (d.mine.isNotEmpty()) item("mine") {
                 Column { ShelfTitle(tr(R.string.my_list)); ShelfRow(12.dp, d.mine.first().key) { itemsIndexed(d.mine, { _, m -> m.key }) { k, m -> MetaTile(m, "sm:$k", tile(m)) { nav.push(Screen.StreamDetail(m)) } } } }

@@ -124,6 +124,12 @@ object Ratings {
         }
     }
 
+    /** Les titres notés d'abord, du meilleur au moins bon ; les autres gardent leur ordre. */
+    suspend fun ranked(l: List<Item>): List<Pair<Item, Score?>> = Repo.io {
+        val known = scores()
+        l.map { i -> val t = title(i.name, i.year); i to known[id(i.kind, t)]?.takeIf { it.votes >= 1000 } }.sortedByDescending { it.second?.rank ?: 0 }
+    }
+
     /** Les mieux notés parmi les titres déjà connus. */
     suspend fun best(l: List<Item>, n: Int): List<Item> = Repo.io {
         l.mapNotNull { i -> val t = title(i.name, i.year); score(id(i.kind, t))?.first?.takeIf { it.votes >= 1000 && it.rank >= 70 }?.let { Triple(i, it.rank, id(i.kind, t)) } }

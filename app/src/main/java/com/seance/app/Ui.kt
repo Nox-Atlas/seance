@@ -1,9 +1,11 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.seance.app
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +40,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -78,7 +81,7 @@ fun <T> kept(key: String, make: () -> T): T {
 }
 
 /** Élément activable au doigt et à la télécommande ; agrandi et cerclé de blanc quand il est ciblé. */
-fun Modifier.press(key: String? = null, radius: Dp = 6.dp, zoom: Float = 1.07f, onFocus: (() -> Unit)? = null, ring: Color = Color.White, onClick: () -> Unit): Modifier = composed {
+fun Modifier.press(key: String? = null, radius: Dp = 6.dp, zoom: Float = 1.07f, onFocus: (() -> Unit)? = null, ring: Color = Color.White, onLong: (() -> Unit)? = null, onClick: () -> Unit): Modifier = composed {
     val entry = LocalEntry.current
     val tv = LocalTv.current
     val fr = remember { FocusRequester() }
@@ -87,6 +90,15 @@ fun Modifier.press(key: String? = null, radius: Dp = 6.dp, zoom: Float = 1.07f, 
     val scope = rememberCoroutineScope()
     if (key != null && tv) LaunchedEffect(key, entry.pending) {
         if (entry.pending == key) { withFrameNanos { }; runCatching { fr.requestFocus() } }
+    }
+    // Appui long à la télécommande : l'action part au relâchement, pour ne pas valider la fenêtre qui s'ouvre.
+    val held = remember { booleanArrayOf(false, false) }
+    val long = if (onLong == null) Modifier else Modifier.onPreviewKeyEvent {
+        if (it.key != Key.DirectionCenter && it.key != Key.Enter && it.key != Key.NumPadEnter) return@onPreviewKeyEvent false
+        if (it.type == KeyEventType.KeyDown) {
+            if (it.nativeKeyEvent.repeatCount == 0) { held[0] = true; held[1] = false } else if (held[0]) held[1] = true
+        } else if (held[0]) { held[0] = false; if (held[1]) onLong() else onClick() }
+        true
     }
     this
         .focusRequester(fr)
@@ -108,7 +120,9 @@ fun Modifier.press(key: String? = null, radius: Dp = 6.dp, zoom: Float = 1.07f, 
             }
         }
         .then(if (tv) Modifier else Modifier.clip(RoundedCornerShape(radius)))
-        .clickable(remember { MutableInteractionSource() }, if (tv) null else ripple(), role = Role.Button, onClick = onClick)
+        .then(long)
+        .then(if (onLong == null) Modifier.clickable(remember { MutableInteractionSource() }, if (tv) null else ripple(), role = Role.Button, onClick = onClick)
+            else Modifier.combinedClickable(remember { MutableInteractionSource() }, if (tv) null else ripple(), role = Role.Button, onLongClick = onLong, onClick = onClick))
 }
 
 @Composable
@@ -128,9 +142,10 @@ fun Art(url: String, name: String, modifier: Modifier, scale: ContentScale = Con
 }
 
 @Composable
-fun Poster(i: Item?, key: String, modifier: Modifier, onFocus: (() -> Unit)? = null, onClick: () -> Unit) {
+fun Poster(i: Item?, key: String, modifier: Modifier, onFocus: (() -> Unit)? = null, note: String = "", onClick: () -> Unit) {
     Box(modifier.aspectRatio(2f / 3f).press(key, onFocus = onFocus) { if (i != null) onClick() }) {
         if (i == null) Box(Modifier.fillMaxSize().background(Surf)) else Art(i.icon, i.name, Modifier.fillMaxSize())
+        if (note.isNotEmpty()) T(note, if (LocalTv.current) 11.sp else 13.sp, weight = FontWeight.ExtraBold, lines = 1, modifier = Modifier.padding(6.dp).background(Color(0xE6141112), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
     }
 }
 

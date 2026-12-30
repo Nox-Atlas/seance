@@ -476,6 +476,13 @@ object Repo {
     /** Dernières chaînes regardées, la plus récente d'abord. */
     suspend fun seenChannels(): List<Item> = io { seenIds().mapNotNull { get(LIVE, it) } }
 
+    suspend fun drop(p: Play) { io { drop(p) }; touch() }
+    /** Retire une chaîne des dernières regardées, sur cet appareil. */
+    fun unseen(id: String) { prefs.edit().putString("seen", (seenIds() - id).joinToString("\n")).apply(); touch() }
+    /** Chaînes récentes avec l'heure du visionnage. */
+    suspend fun seenEntries(): List<Share.Seen> { val at = seenAt(); return seenChannels().map { Share.Seen(it, at[it.id] ?: 0) } }
+    /** Vrai une seule fois par appareil. */
+    fun askLanguages(): Boolean = !prefs.getBoolean("langues", false).also { prefs.edit().putBoolean("langues", true).apply() }
     suspend fun toggleFav(i: Item): Boolean = io { val on = !isFav(i.kind, i.id); setFav(i.kind, i.id, on); on }.also { userRev.update { it + 1 } }
 
     fun saveProgress(p: Play, pos: Long, dur: Long, tell: Boolean = true) {

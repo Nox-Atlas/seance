@@ -4,6 +4,8 @@ package com.seance.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -98,6 +100,47 @@ fun FilterScreen() {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Choix simple des langues : tout un pays ou une langue est montré ou masqué d'un coup. */
+@Composable
+fun LanguagesScreen() {
+    val nav = LocalNav.current
+    val tv = LocalTv.current
+    val entry = LocalEntry.current
+    val d = kept("languages") { FilterData() }
+    LaunchedEffect(Unit) {
+        val all = Repo.io { allCats() }
+        d.hidden = all.filter { it.hidden }.map { it.kind to it.cat.id }.toSet()
+        // Les plus fournies d'abord, les catégories sans pays à la fin.
+        d.groups = all.groupBy { Parse.group(it.cat.name) }.toList().sortedWith(compareBy<Pair<String, List<FilterCat>>> { it.first.isEmpty() }.thenByDescending { it.second.size })
+            .map { (g, l) -> Group(Parse.groupName(g), l) }
+        if (d.groups.isNotEmpty()) entry.default("l:0")
+    }
+    DisposableEffect(Unit) { onDispose { if (d.dirty) { d.dirty = false; Repo.filterDone() } } }
+    fun set(l: List<FilterCat>, hide: Boolean) {
+        val k = l.map { it.kind to it.cat.id }
+        d.hidden = if (hide) d.hidden + k else d.hidden - k.toSet()
+        d.dirty = true
+        Repo.hide(k, hide)
+    }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = side()).padding(top = if (tv) 24.dp else 16.dp), Arrangement.spacedBy(10.dp)) {
+        T(tr(R.string.languages_title), if (tv) 24.sp else 28.sp, weight = FontWeight.ExtraBold)
+        T(tr(R.string.languages_text), if (tv) 13.sp else 15.sp, Sub)
+        LazyVerticalGrid(GridCells.Adaptive(if (tv) 260.dp else 220.dp), Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(4.dp)) {
+            items(d.groups.size) { k ->
+                val g = d.groups[k]
+                val on = g.cats.any { (it.kind to it.cat.id) !in d.hidden }
+                // La dernière langue reste cochée : sans elle l'appli serait vide.
+                val last = on && d.groups.count { o -> o.cats.any { (it.kind to it.cat.id) !in d.hidden } } == 1
+                Line(g.name, "", if (on) 2 else 0, "l:$k", true, null) { if (!last) set(g.cats, on) }
+            }
+        }
+        Row(Modifier.padding(bottom = 16.dp), Arrangement.spacedBy(12.dp)) {
+            Btn(tr(R.string.carry_on), primary = true, key = "l:ok") { nav.pop() }
+            Btn(tr(R.string.show_all), key = "l:all") { set(d.groups.flatMap { it.cats }.filter { (it.kind to it.cat.id) in d.hidden }, false) }
         }
     }
 }

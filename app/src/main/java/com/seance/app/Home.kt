@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,7 +41,7 @@ private data class Shelf(val id: String, val title: String, val items: List<Item
 private val PLATFORMS = listOf("Netflix" to Regex("netflix|نتفليكس|نتفلكس"), "MBC Shahid" to Regex("shahid|شاهد"), "Disney+" to Regex("disney|ديزني"))
 private class HomeData {
     var shelves by mutableStateOf<List<Shelf>>(emptyList())
-    var resumes by mutableStateOf<List<Resume>>(emptyList())
+    var resumes by mutableStateOf<List<Again>>(emptyList())
     var hero by mutableStateOf<Item?>(null)
     var info by mutableStateOf<Info?>(null)
     var loaded by mutableStateOf(false)
@@ -130,9 +131,9 @@ fun HomeScreen() {
     val scores by Ratings.rev.collectAsStateWithLifecycle()
     LaunchedEffect(rev, user, scores / 20) {
         val atTop = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
-        d.resumes = Repo.io { resumes() }
+        d.resumes = again(Repo.io { resumes() }, Repo.seenEntries())
         val mine = Repo.io { favs(MOVIE) + favs(SERIES) }
-        val live = listOf(Shelf("lr", tr(R.string.recent_channels), Repo.seenChannels()), Shelf("lf", tr(R.string.favourite_channels), Repo.io { favs(LIVE) })).filter { it.items.isNotEmpty() }
+        val live = listOf(Shelf("lf", tr(R.string.favourite_channels), Repo.io { favs(LIVE) })).filter { it.items.isNotEmpty() }
         if (d.rev != rev || d.shelves.isEmpty()) {
             val lang = java.util.Locale.getDefault().language.uppercase()
             if (d.hero?.let { h -> Repo.io { isHidden(h) } } == true) { d.hero = null; d.info = null }
@@ -157,13 +158,18 @@ fun HomeScreen() {
             }
             d.rev = rev
         }
-        val (plat, rest) = d.shelves.filter { it.id !in setOf("mine", "lr", "lf", "top$MOVIE", "top$SERIES") }.partition { it.id.startsWith("plat") }
+        val (plat, others) = d.shelves.filter { it.id !in setOf("mine", "lf", "top$MOVIE", "top$SERIES", "soir") }.partition { it.id.startsWith("plat") }
+        val (latest, rest) = others.partition { it.id == "m" || it.id == "s" }
         // Candidats aux « mieux notés » : les ajouts récents des plateformes, puis ceux du catalogue.
         val pool = if (Ratings.key.isEmpty()) emptyList() else listOf(MOVIE, SERIES).map { kind ->
             kind to Repo.io { PLATFORMS.flatMap { (_, words) -> recentIn(kind, Parse.platform(cats(kind), words, java.util.Locale.getDefault().language.uppercase()).map { it.id }, 80) } + recent(kind, 200) }.distinctBy { it.id }
         }
         val top = pool.map { (kind, l) -> Shelf("top$kind", tr(if (kind == MOVIE) R.string.top_movies else R.string.top_series), Ratings.best(l, 24)) }.filter { it.items.size >= 4 }
-        d.shelves = plat + top + live + (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", tr(R.string.my_list), mine))) + rest
+        val rated = pool.flatMap { (_, l) -> Ratings.best(l, 120) }
+        val shown = (top.flatMap { it.items } + mine + d.resumes.mapNotNull { a -> a.resume?.let { heroOf(it) } }).toSet()
+        val soir = Shelf("soir", tr(R.string.soir_title), tonight(rated, shown, java.time.LocalDate.now().toEpochDay(), 16))
+        d.shelves = (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", tr(R.string.my_list), mine))) + latest + top +
+            listOf(soir).filter { it.items.size >= 4 } + live + plat + rest
         if (d.hero == null) d.hero = (plat.firstOrNull() ?: d.shelves.firstOrNull { it.id == "m" } ?: d.shelves.firstOrNull { it.items.first().kind != LIVE })?.items?.firstOrNull()
         d.loaded = true
         // Films et séries en alternance, pour que les deux rangées apparaissent ensemble.
@@ -173,7 +179,7 @@ fun HomeScreen() {
         // La carte ciblée a pu disparaître : la sélection remonte en haut.
         val k = entry.pending ?: entry.last ?: return@LaunchedEffect
         val n = k.substringAfter(':').toIntOrNull() ?: return@LaunchedEffect
-        val left = when (val shelf = k.substringBefore(':')) { "r" -> d.resumes.size; "mine", "lf", "lr" -> d.shelves.firstOrNull { it.id == shelf }?.items?.size ?: 0; else -> return@LaunchedEffect }
+        val left = when (val shelf = k.substringBefore(':')) { "r" -> d.resumes.size; "mine", "lf" -> d.shelves.firstOrNull { it.id == shelf }?.items?.size ?: 0; else -> return@LaunchedEffect }
         val first = if (d.resumes.isNotEmpty()) "r:0" else d.shelves.firstOrNull()?.let { "${it.id}:0" }
         if (tv && n >= left && first != null) { state.scrollToItem(0); entry.pending = first }
     }
@@ -189,15 +195,31 @@ fun HomeScreen() {
     }
     if (tv) LaunchedEffect(d.loaded) { if (d.loaded) entry.default(if (d.resumes.isNotEmpty()) "r:0" else "${d.shelves.first().id}:0") }
 
+    var asked by remember { mutableStateOf<Again?>(null) }
+    asked?.let { a ->
+        DropDialog(a.resume?.play?.title ?: a.channel!!.name, { asked = null }) {
+            asked = null
+            val k = d.resumes.indexOfFirst { it.id == a.id }
+            scope.launch {
+                if (a.resume != null) Repo.drop(a.resume.play) else Repo.unseen(a.channel!!.id)
+                d.resumes = d.resumes.filterNot { it.id == a.id }
+                entry.pending = if (d.resumes.isNotEmpty()) "r:${k.coerceIn(0, d.resumes.lastIndex)}" else d.shelves.firstOrNull()?.let { "${it.id}:0" }
+            }
+        }
+    }
     val shelves: @Composable (Modifier, @Composable (() -> Unit)?) -> Unit = { m, header ->
         LazyColumn(m, state, contentPadding = PaddingValues(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(if (tv) 14.dp else 26.dp)) {
             if (header != null) item("hero", "hero") { header() }
             if (d.resumes.isNotEmpty()) item("resume", "resume") {
                 Column {
                     ShelfTitle(tr(R.string.resume))
-                    ShelfRow(14.dp, d.resumes.firstOrNull()?.play?.id) {
-                        itemsIndexed(d.resumes, { _, r -> "${r.play.kind}:${r.play.id}" }) { k, r ->
-                            ResumeCard(r, "r:$k", if (tv) 170.dp else 250.dp, { d.aim(scope) { heroOf(r) } }) { scope.launch { nav.push(resumeScreen(r)) } }
+                    ShelfRow(14.dp, d.resumes.firstOrNull()?.id) {
+                        itemsIndexed(d.resumes, { _, a -> a.id }) { k, a ->
+                            val w = if (tv) 170.dp else 250.dp
+                            val long = { asked = a }
+                            val r = a.resume
+                            if (r != null) ResumeCard(r, "r:$k", w, { d.aim(scope) { heroOf(r) } }, long) { scope.launch { nav.push(resumeScreen(r)) } }
+                            else ChannelCard(a.channel!!, "r:$k", w, long) { nav.open(a.channel) }
                         }
                     }
                 }
@@ -280,15 +302,40 @@ fun HeroText(i: Item, info: Info?) {
 fun ShelfTitle(t: String) = T(t, if (LocalTv.current) 15.sp else 20.sp, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.padding(horizontal = side()))
 
 @Composable
-fun ResumeCard(r: Resume, key: String, w: Dp, onFocus: () -> Unit, onClick: () -> Unit) {
+fun ResumeCard(r: Resume, key: String, w: Dp, onFocus: () -> Unit, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
     val tv = LocalTv.current
     val left = tr(R.string.time_left, Parse.minutes(((r.dur - r.pos) / 60_000).coerceAtLeast(1)))
     Column(Modifier.width(w)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).press(key, onFocus = if (tv) onFocus else null, onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).press(key, onFocus = if (tv) onFocus else null, onLong = onLong, onClick = onClick)) {
             Art(r.play.icon, r.play.title, Modifier.fillMaxSize())
             Bar(r.pos.toFloat() / r.dur, Modifier.align(Alignment.BottomCenter))
         }
         T(r.play.title, if (tv) 13.sp else 16.sp, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.padding(top = 8.dp))
         T(if (r.play.kind != MOVIE && r.play.sub.isNotEmpty()) tr(R.string.pair, r.play.label, left) else left.replaceFirstChar { it.uppercase() }, if (tv) 12.sp else 14.sp, Sub, lines = 1)
     }
+}
+
+@Composable
+fun ChannelCard(i: Item, key: String, w: Dp, onLong: () -> Unit, onClick: () -> Unit) {
+    val tv = LocalTv.current
+    Column(Modifier.width(w)) {
+        Art(i.icon, i.name, Modifier.fillMaxWidth().aspectRatio(16f / 9f).press(key, onLong = onLong, onClick = onClick), androidx.compose.ui.layout.ContentScale.Fit)
+        T(i.name, if (tv) 13.sp else 16.sp, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.padding(top = 8.dp))
+        T(tr(R.string.live), if (tv) 12.sp else 14.sp, Sub, lines = 1)
+    }
+}
+
+/** Confirmation avant de retirer une carte de « Reprendre » : « Annuler » est ciblé d'office. */
+@Composable
+fun DropDialog(name: String, close: () -> Unit, drop: () -> Unit) = androidx.compose.ui.window.Dialog(close) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    Column(Modifier.background(Surf, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(24.dp), Arrangement.spacedBy(12.dp)) {
+        T(tr(R.string.drop_title, name), 18.sp, weight = FontWeight.SemiBold)
+        T(tr(R.string.drop_text), 14.sp, Sub)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Btn(tr(R.string.cancel), modifier = Modifier.focusRequester(focus), onClick = close)
+            Btn(tr(R.string.drop_yes), primary = true, onClick = drop)
+        }
+    }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { focus.requestFocus() } }
 }
