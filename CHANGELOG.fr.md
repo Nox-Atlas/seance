@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md)
 
+## 0.8.0 (30/12/2026)
+- Un nouvel appareil peut se connecter avec Google au premier lancement : abonnement, clé OMDb et langue reviennent avec le reste, sans rien saisir.
+- « Modifier mes identifiants IPTV » dans Réglages, sans se déconnecter. Sur le même serveur, favoris et reprises sont gardés.
+- Les identifiants IPTV sont désormais enregistrés dans le fichier de synchronisation de votre Drive, uniquement si vous associez Google. Ce fichier n'est pas chiffré en plus.
+
 ## 0.7.0 (30/12/2026)
 - Notes IMDb et Rotten Tomatoes sur les films et les séries, via OMDb avec votre propre clé gratuite (à saisir dans Réglages). Sans clé, rien n'est envoyé.
 - Accueil : rayons « Films les mieux notés » et « Séries les mieux notées », remplis au fil de l'arrivée des notes.

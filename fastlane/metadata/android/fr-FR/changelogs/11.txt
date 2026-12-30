@@ -1,0 +1,2 @@
+Connexion Google au premier lancement : abonnement et réglages reviennent tout seuls (identifiants IPTV enregistrés dans votre Drive).
+Identifiants IPTV modifiables dans Réglages.

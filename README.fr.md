@@ -40,7 +40,7 @@ Ne télécharge Séance que depuis cette page. Empreinte SHA-256 du certificat d
 ## Confidentialité
 
 - Pas de publicité ni de mesure d'audience.
-- Les identifiants IPTV sont chiffrés, restent sur l'appareil et ne sont envoyés qu'à ton fournisseur.
+- Les identifiants IPTV sont chiffrés, sont envoyés à ton fournisseur et, seulement si tu relies Google, enregistrés dans le fichier de synchronisation de ton Drive.
 - La synchronisation est désactivée tant que tu n'associes pas un compte Google. Elle utilise un seul fichier, `seance-synchro.json`, dans ton Drive. Séance n'a accès à aucun autre fichier.
 - Les liens d'addons sont dans ce fichier. S'ils contiennent une clé personnelle, elle y est aussi.
 - L'association passe par les services Google de l'appareil. S'ils refusent, comme sur certaines TV, Séance affiche un QR code qui mène à la page Google. Ne valide un code que s'il s'affiche dans Séance, sur ton propre appareil.

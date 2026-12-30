@@ -2,6 +2,11 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.8.0 (2026-12-30)
+- A new device can sign in with Google on first launch: your subscription, OMDb key and language come back with the rest, with nothing to type.
+- "Change my subscription details" in Settings, without signing out. On the same server, favourites and playback positions are kept.
+- Your IPTV login details are now stored in the sync file in your own Drive, only if you link Google. That file is not additionally encrypted.
+
 ## 0.7.0 (2026-12-30)
 - IMDb and Rotten Tomatoes ratings on films and series, through OMDb with your own free key (to be entered in Settings). Without a key, nothing is sent.
 - Home: "Top rated movies" and "Top rated series" rows, filled as ratings come in.

@@ -1,0 +1,2 @@
+Sign in with Google on first launch: subscription and settings come back by themselves (IPTV login stored in your Drive).
+IPTV details can be changed in Settings.

@@ -40,7 +40,7 @@ Only download Séance from this page. SHA-256 fingerprint of the app certificate
 ## Privacy
 
 - No ads and no analytics.
-- IPTV credentials are encrypted, stay on the device and are only sent to your provider.
+- IPTV credentials are encrypted, are sent to your provider and, only if you link Google, saved in the sync file in your own Drive.
 - Sync is off until you link a Google account. It uses a single file, `seance-synchro.json`, in your Drive. Séance cannot access any other file.
 - Add-on links are stored in that file. If they contain a personal key, the key is there too.
 - Linking uses the device's Google services. If they refuse, as on some TVs, Séance shows a QR code that opens Google's page. Only approve a code that is displayed in Séance, on your own device.
