@@ -1,0 +1,2 @@
+IMDb and Rotten Tomatoes ratings, with your own free OMDb key (Settings).
+New home rows: top rated movies and top rated series.

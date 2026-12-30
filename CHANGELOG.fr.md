@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 0.7.0 (30/12/2026)
+- Notes IMDb et Rotten Tomatoes sur les films et les séries, via OMDb avec votre propre clé gratuite (à saisir dans Réglages). Sans clé, rien n'est envoyé.
+- Accueil : rayons « Films les mieux notés » et « Séries les mieux notées », remplis au fil de l'arrivée des notes.
+
 ## 0.6.1 (27/12/2026)
 - Corrigé : un film ou un épisode pouvait rester en chargement à la reprise, jusqu'à ce qu'on avance ou recule. Quand le serveur envoie la vidéo trop lentement, Séance remplace maintenant la connexion toute seule et continue au même endroit.
 

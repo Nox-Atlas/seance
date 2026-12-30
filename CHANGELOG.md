@@ -2,6 +2,10 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.7.0 (2026-12-30)
+- IMDb and Rotten Tomatoes ratings on films and series, through OMDb with your own free key (to be entered in Settings). Without a key, nothing is sent.
+- Home: "Top rated movies" and "Top rated series" rows, filled as ratings come in.
+
 ## 0.6.1 (2026-12-27)
 - Fixed: a movie or an episode could stay on loading when resumed, until you skipped forward or back. When the server sends the video too slowly, Séance now replaces the connection by itself and carries on from the same place.
 
