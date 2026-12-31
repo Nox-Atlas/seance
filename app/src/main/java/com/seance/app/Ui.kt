@@ -107,6 +107,10 @@ fun Modifier.press(key: String? = null, radius: Dp = 6.dp, zoom: Float = 1.07f, 
             if (a.targetValue != to) scope.launch { a.animateTo(to, tween(if (tv) 110 else 130)) }
             if (it.isFocused) { if (key != null) entry.focused(key); onFocus?.invoke() }
         }
+        .then(long)
+        // La mise à l'échelle vient après la cible du focus : sinon le zoom déplace la carte ciblée pendant le défilement et la page tremble.
+        .then(if (onLong == null) Modifier.clickable(remember { MutableInteractionSource() }, if (tv) null else ripple(), role = Role.Button, onClick = onClick)
+            else Modifier.combinedClickable(remember { MutableInteractionSource() }, if (tv) null else ripple(), role = Role.Button, onLongClick = onLong, onClick = onClick))
         .graphicsLayer {
             val s = 1 + (zoom - 1) * a.value; scaleX = s; scaleY = s
             if (tv) { shape = RoundedCornerShape(radius); clip = true }
@@ -120,9 +124,6 @@ fun Modifier.press(key: String? = null, radius: Dp = 6.dp, zoom: Float = 1.07f, 
             }
         }
         .then(if (tv) Modifier else Modifier.clip(RoundedCornerShape(radius)))
-        .then(long)
-        .then(if (onLong == null) Modifier.clickable(remember { MutableInteractionSource() }, if (tv) null else ripple(), role = Role.Button, onClick = onClick)
-            else Modifier.combinedClickable(remember { MutableInteractionSource() }, if (tv) null else ripple(), role = Role.Button, onLongClick = onLong, onClick = onClick))
 }
 
 @Composable
