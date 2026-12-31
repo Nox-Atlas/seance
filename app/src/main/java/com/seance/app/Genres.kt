@@ -29,5 +29,8 @@ private const val CHANNELS = 6
 fun again(resumes: List<Resume>, seen: List<Share.Seen>, max: Int = 20): List<Again> =
     (resumes.map { Again(it.at, resume = it) } + seen.take(CHANNELS).map { Again(it.at, channel = it.item) }).sortedByDescending { it.at }.take(max)
 
+/** Une rangée déjà affichée ne bouge plus : les nouvelles notes ne font qu'ajouter des titres au bout, jusqu'à [max]. */
+fun <T> settle(old: List<T>, new: List<T>, max: Int): List<T> = if (old.size >= max) old else (old + new).distinct().take(max)
+
 /** Suggestions du jour : le même tirage toute la journée, sans ce qui est déjà montré ailleurs. */
 fun <T> tonight(rated: List<T>, shown: Set<T>, day: Long, n: Int): List<T> = rated.filterNot { it in shown }.shuffled(kotlin.random.Random(day)).take(n)

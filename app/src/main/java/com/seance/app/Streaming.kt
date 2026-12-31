@@ -182,7 +182,7 @@ fun CatalogScreen(a: Addon, c: Catalog) {
     if (tv) LaunchedEffect(d.items.isEmpty(), d.error) { if (d.items.isNotEmpty()) entry.default("cg:0") else if (d.error) entry.default("cg:retry") }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 16.dp)) {
         Row(Modifier.padding(horizontal = side()), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) { Back(); T(tr(R.string.titled, Proto.typeName(c.type), c.name), if (tv) 20.sp else 26.sp, weight = FontWeight.ExtraBold, lines = 1) }
-        if (c.genres.isNotEmpty()) LazyRow(Modifier.focusRestorer(), contentPadding = PaddingValues(horizontal = side(), vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (c.genres.isNotEmpty()) SafeRow(contentPadding = PaddingValues(horizontal = side(), vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (c.firstGenre == null) item("all") { Chip(tr(R.string.all), d.genre == null, "cg:all") { d.genre = null } }
             items(c.genres.size) { k -> Chip(c.genres[k], d.genre == c.genres[k], "cg:g$k") { d.genre = c.genres[k] } }
         }

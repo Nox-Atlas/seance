@@ -10,12 +10,9 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.ui.layout.LocalPinnableContainer
-import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -26,7 +23,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -46,6 +42,9 @@ private class HomeData {
     var info by mutableStateOf<Info?>(null)
     var loaded by mutableStateOf(false)
     var rev = -1
+    var ratedRev = -1
+    var best = emptyMap<Int, List<Item>>()
+    var soir = emptyList<Item>()
     var job: Job? = null
     /** La fiche du haut ne suit la sélection qu'une fois celle-ci posée. */
     fun aim(scope: CoroutineScope, find: suspend () -> Item?) {
@@ -74,23 +73,6 @@ private class EdgeScroll(private val margin: Float) : BringIntoViewSpec {
     }
 }
 
-/** focusRestorer libère deux fois une rangée retirée alors qu'elle est retenue, ce qui ferme l'app : seule la première compte. */
-@Composable
-fun SafePin(content: @Composable () -> Unit) {
-    val up = LocalPinnableContainer.current
-    CompositionLocalProvider(LocalPinnableContainer provides remember(up) {
-        up?.let {
-            object : PinnableContainer {
-                override fun pin(): PinnableContainer.PinnedHandle {
-                    val h = it.pin()
-                    var held = true
-                    return PinnableContainer.PinnedHandle { if (held) { held = false; runCatching { h.release() } } }
-                }
-            }
-        }
-    }, content = content)
-}
-
 @Composable
 fun ShelfRow(gap: Dp, first: String?, content: LazyListScope.() -> Unit) {
     val tv = LocalTv.current
@@ -98,7 +80,7 @@ fun ShelfRow(gap: Dp, first: String?, content: LazyListScope.() -> Unit) {
     // Un nouvel élément en tête ramène la rangée au début, sinon il resterait caché à gauche.
     var head by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(first) }
     LaunchedEffect(first) { if (first != head) { head = first; state.scrollToItem(0) } }
-    val row: @Composable () -> Unit = { SafePin { LazyRow(Modifier.focusRestorer(), state, contentPadding = PaddingValues(horizontal = side(), vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap), content = content) } }
+    val row: @Composable () -> Unit = { SafeRow(state = state, contentPadding = PaddingValues(horizontal = side(), vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap), content = content) }
     if (tv) {
         val m = with(LocalDensity.current) { 40.dp.toPx() }
         CompositionLocalProvider(LocalBringIntoViewSpec provides remember(m) { EdgeScroll(m) }, content = row)
@@ -164,10 +146,14 @@ fun HomeScreen() {
         val pool = if (Ratings.key.isEmpty()) emptyList() else listOf(MOVIE, SERIES).map { kind ->
             kind to Repo.io { PLATFORMS.flatMap { (_, words) -> recentIn(kind, Parse.platform(cats(kind), words, java.util.Locale.getDefault().language.uppercase()).map { it.id }, 80) } + recent(kind, 200) }.distinctBy { it.id }
         }
-        val top = pool.map { (kind, l) -> Shelf("top$kind", tr(if (kind == MOVIE) R.string.top_movies else R.string.top_series), Ratings.best(l, 24)) }.filter { it.items.size >= 4 }
+        // Les rangées notées ne sont remises à zéro que si le catalogue change.
+        if (d.rev != d.ratedRev || pool.isEmpty()) { d.best = emptyMap(); d.soir = emptyList(); d.ratedRev = d.rev }
+        d.best = pool.associate { (kind, l) -> kind to settle(d.best[kind].orEmpty(), Ratings.best(l, 24), 24) }
+        val top = pool.map { (kind, _) -> Shelf("top$kind", tr(if (kind == MOVIE) R.string.top_movies else R.string.top_series), d.best.getValue(kind)) }.filter { it.items.size >= 4 }
         val rated = pool.flatMap { (_, l) -> Ratings.best(l, 120) }
         val shown = (top.flatMap { it.items } + mine + d.resumes.mapNotNull { a -> a.resume?.let { heroOf(it) } }).toSet()
-        val soir = Shelf("soir", tr(R.string.soir_title), tonight(rated, shown, java.time.LocalDate.now().toEpochDay(), 16))
+        d.soir = settle(d.soir, tonight(rated, shown + d.soir, java.time.LocalDate.now().toEpochDay(), 16), 16)
+        val soir = Shelf("soir", tr(R.string.soir_title), d.soir)
         d.shelves = (if (mine.isEmpty()) emptyList() else listOf(Shelf("mine", tr(R.string.my_list), mine))) + latest + top +
             listOf(soir).filter { it.items.size >= 4 } + live + plat + rest
         if (d.hero == null) d.hero = (plat.firstOrNull() ?: d.shelves.firstOrNull { it.id == "m" } ?: d.shelves.firstOrNull { it.items.first().kind != LIVE })?.items?.firstOrNull()

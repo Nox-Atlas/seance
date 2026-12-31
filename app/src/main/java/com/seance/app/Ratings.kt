@@ -57,6 +57,9 @@ object Ratings {
     /** Faux après un refus de la clé ou le quota du jour atteint. */
     @Volatile private var stopped = 0L
     private var job: Job? = null
+    /** Demandes en tâche de fond encore permises aujourd'hui, tous écrans réunis : le reste du quota sert aux fiches. */
+    private var left = 300
+    private var day = 0L
     /** Titres d'origine déjà essayés depuis le démarrage. */
     private val retried = java.util.Collections.synchronizedSet(HashSet<String>())
 
@@ -112,8 +115,9 @@ object Ratings {
     /** Complète en tâche de fond les notes manquantes ; le reste du quota sert aux fiches. */
     fun fill(l: List<Item>) {
         if (key.isEmpty() || job?.isActive == true) return
+        val today = java.time.LocalDate.now().toEpochDay()
+        if (day != today) { day = today; left = 300 }
         job = Repo.scope.launch {
-            var left = 300
             for (i in l) {
                 if (left == 0 || System.currentTimeMillis() < stopped) break
                 val t = title(i.name, i.year)

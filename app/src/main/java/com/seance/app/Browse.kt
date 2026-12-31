@@ -54,6 +54,7 @@ private class BrowseData {
     var rated by mutableStateOf<List<Pair<Item, Score?>>?>(null)
     var langs by mutableStateOf("")
     var tag = ""
+    var rowsRev = -1
 }
 
 @Composable private fun cells() = GridCells.Adaptive(if (LocalTv.current) 112.dp else 150.dp)
@@ -72,7 +73,8 @@ fun BrowseScreen(kind: Int) {
     val scores by Ratings.rev.collectAsStateWithLifecycle()
     val every = tr(R.string.all_languages)
 
-    LaunchedEffect(rev, d.cat, d.genre, d.sort, if (d.sort == BEST) scores / 20 else 0) {
+    // Le tri par note n'est pas refait quand des notes arrivent : la grille bougerait sous la télécommande.
+    LaunchedEffect(rev, d.cat, d.genre, d.sort) {
         val cats = Repo.io { cats(kind) }
         if (d.cat != null && cats.none { it.id == d.cat }) { d.cat = null; return@LaunchedEffect }
         d.cats = cats
@@ -80,7 +82,7 @@ fun BrowseScreen(kind: Int) {
         val groups = all.filter { !it.hidden }.map { Parse.group(it.cat.name) }.filter { it.isNotEmpty() }.distinct()
         d.langs = if (all.none { it.hidden }) every else groups.take(3).joinToString(" · ") + if (groups.size > 3) " +${groups.size - 3}" else ""
         if (all.none { it.hidden } && all.map { Parse.group(it.cat.name) }.distinct().size > 1 && Repo.askLanguages()) nav.push(Screen.Languages)
-        val tag = "$rev/${d.cat}/${d.genre}/${d.sort}/${if (d.sort == BEST) scores / 20 else 0}"
+        val tag = "$rev/${d.cat}/${d.genre}/${d.sort}"
         if (d.tag == tag) return@LaunchedEffect
         val cat = d.cat
         val genre = d.genre
@@ -106,7 +108,9 @@ fun BrowseScreen(kind: Int) {
         val again = Repo.io { resumes() }.filter { it.play.kind == wanted }
         val (favs, latest) = Repo.io { favs(kind) to recent(kind, 24) }
         val pool = if (Ratings.key.isEmpty()) emptyList() else Repo.io { recent(kind, 600) }
-        d.rows = Rows(again, favs, latest, Ratings.best(pool, 24))
+        val best = settle(if (d.rowsRev == rev) d.rows?.best.orEmpty() else emptyList(), Ratings.best(pool, 24), 24)
+        d.rowsRev = rev
+        d.rows = Rows(again, favs, latest, best)
         Ratings.fill(pool)
     }
     val p = d.pager ?: return
@@ -129,9 +133,8 @@ fun BrowseScreen(kind: Int) {
     }
 
     @Composable
-    fun chips(content: LazyListScope.() -> Unit) = SafePin {
-        LazyRow(Modifier.focusRestorer(), rememberLazyListState(), PaddingValues(horizontal = side(), vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
-    }
+    fun chips(content: LazyListScope.() -> Unit) =
+        SafeRow(contentPadding = PaddingValues(horizontal = side(), vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
     Column(Modifier.fillMaxSize().padding(top = topPad())) {
         chips {
             item("all") { Chip(tr(R.string.all), home, "c:all") { d.genre = null; d.cat = null; d.folders = false } }
@@ -184,7 +187,7 @@ fun BrowseScreen(kind: Int) {
 private fun LazyGridScope.row(tag: String, title: Int, content: LazyListScope.() -> Unit) = item(tag, { GridItemSpan(maxLineSpan) }) {
     Column {
         T(tr(title), if (LocalTv.current) 15.sp else 20.sp, weight = FontWeight.SemiBold, lines = 1)
-        SafePin { LazyRow(Modifier.focusRestorer(), contentPadding = PaddingValues(4.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), content = content) }
+        SafeRow(contentPadding = PaddingValues(4.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
 

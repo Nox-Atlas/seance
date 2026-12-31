@@ -104,7 +104,7 @@ fun GuideScreen() {
         val chips = rememberLazyListState()
         // La catégorie affichée reste visible dans la rangée, et la touche haut y ramène.
         LaunchedEffect(d.cats) { val k = d.cats!!.indexOfFirst { it.id == d.cat }; if (k >= 0) chips.scrollToItem(k + 2) }
-        LazyRow(Modifier.focusRestorer(), chips, contentPadding = PaddingValues(horizontal = side(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SafeRow(state = chips, contentPadding = PaddingValues(horizontal = side(), vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Chip(tr(R.string.now), d.t0 == min, "g:now") { show(now) } }
             if (now < tonight(now)) item { Chip(tr(R.string.tonight), d.t0 == tonight(now), "g:eve") { show(tonight(now)) } }
             item { Spacer(Modifier.width(14.dp)) }

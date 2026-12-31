@@ -144,7 +144,7 @@ fun LiveScreen(initial: Item?) {
         val ahead = keyAhead(); val behind = keyBehind()
         if (!nav.full && p != null && !d.pick) {
             Column(Modifier.padding(top = if (wide) top else top + ph).then(if (wide) Modifier.width(listW) else Modifier.fillMaxWidth()).fillMaxHeight()) {
-                LazyRow(Modifier.focusRestorer(), chips, contentPadding = PaddingValues(start = if (tv) side() else 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SafeRow(state = chips, contentPadding = PaddingValues(start = if (tv) side() else 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val name = when (d.cat) { null -> tr(R.string.every_channel); FAV -> tr(R.string.favourites); else -> d.cats.firstOrNull { it.id == d.cat }?.label.orEmpty() }
                     item("cat") { Chip("$name  ▾", true, "c:cat") { d.pick = true } }
                     item("find") { Chip(tr(R.string.find), false, "c:find") { nav.push(Screen.Search(LIVE)) } }

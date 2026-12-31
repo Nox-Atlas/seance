@@ -36,4 +36,11 @@ class NavigationTest {
         assertEquals(10, a.size)
         assertEquals(emptyList<Int>(), a.filter { it <= 3 })
     }
+
+    @Test fun une_rangee_affichee_ne_bouge_plus_quand_les_notes_arrivent() {
+        var row = settle(emptyList<Int>(), listOf(5, 3), 4)
+        row = settle(row, listOf(9, 5, 7, 3), 4)
+        assertEquals(listOf(5, 3, 9, 7), row)
+        assertEquals(row, settle(row, listOf(11, 10, 9), 4))
+    }
 }
