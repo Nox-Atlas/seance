@@ -2,6 +2,9 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.9.2 (2026-12-31)
+- TV: the page no longer shakes while the selected card zooms in.
+
 ## 0.9.1 (2026-12-31)
 - Fixed: the app could close when the selected card left its row, for example while browsing with the remote.
 - Top rated and "For tonight" rows no longer reshuffle while new ratings come in.

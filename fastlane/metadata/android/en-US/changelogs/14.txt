@@ -1,0 +1,1 @@
+TV: the page no longer shakes while the selected card zooms in.

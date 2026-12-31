@@ -21,8 +21,8 @@ android {
         applicationId = "com.seance.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.9.1"
+        versionCode = 14
+        versionName = "0.9.2"
         buildConfigField("String", "GOOGLE_ID", google("client_id"))
         buildConfigField("String", "GOOGLE_SECRET", google("client_secret"))
     }

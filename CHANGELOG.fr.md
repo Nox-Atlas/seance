@@ -2,6 +2,9 @@
 
 [English](CHANGELOG.md)
 
+## 0.9.2 (31/12/2026)
+- TV : la page ne tremble plus quand la carte sélectionnée s'agrandit.
+
 ## 0.9.1 (31/12/2026)
 - Corrigé : l'application pouvait se fermer quand la carte sélectionnée quittait sa rangée, par exemple en naviguant à la télécommande.
 - Les rayons « mieux notés » et « Pour ce soir » ne se réorganisent plus à l'arrivée de nouvelles notes.

@@ -1,0 +1,1 @@
+TV : la page ne tremble plus quand la carte sélectionnée s'agrandit.
