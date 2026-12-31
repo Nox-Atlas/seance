@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 0.9.1 (31/12/2026)
+- Corrigé : l'application pouvait se fermer quand la carte sélectionnée quittait sa rangée, par exemple en naviguant à la télécommande.
+- Les rayons « mieux notés » et « Pour ce soir » ne se réorganisent plus à l'arrivée de nouvelles notes.
+
 ## 0.9.0 (30/12/2026)
 - Films et séries : parcourir par genre, trier par récents, mieux notés ou A–Z, avec en tête les rayons Reprendre, Ma liste, ajouts récents et mieux notés. Les catégories restent accessibles.
 - Un écran des langues est proposé une fois, pour masquer les pays et les langues que vous ne regardez pas. Modifiable à tout moment.

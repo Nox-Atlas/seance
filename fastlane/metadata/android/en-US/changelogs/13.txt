@@ -1,0 +1,1 @@
+Fixes a crash while browsing rows with the remote. Rated rows no longer reshuffle.

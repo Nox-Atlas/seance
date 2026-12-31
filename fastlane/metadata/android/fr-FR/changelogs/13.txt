@@ -1,0 +1,1 @@
+Corrige une fermeture de l'application pendant la navigation à la télécommande. Les rayons notés ne bougent plus.

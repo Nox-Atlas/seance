@@ -2,6 +2,10 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.9.1 (2026-12-31)
+- Fixed: the app could close when the selected card left its row, for example while browsing with the remote.
+- Top rated and "For tonight" rows no longer reshuffle while new ratings come in.
+
 ## 0.9.0 (2026-12-30)
 - Movies and series: browse by genre, sort by newest, top rated or A–Z, with rows for Resume, My list, new releases and top rated at the top. Categories are still there.
 - A language screen is offered once, to hide the countries and languages you do not watch. You can change it at any time.
