@@ -2,6 +2,10 @@
 
 [English](CHANGELOG.md)
 
+## 0.10.0 (02/01/2027)
+- « Reprendre » est plus court : 8 cartes, puis « Tout voir ». Un titre vu à 90 % est considéré comme terminé.
+- Lanceur TV : résumé et grande image des titres en cours, chaînes favorites, et accès direct à la fiche d'un titre ou au direct.
+
 ## 0.9.2 (31/12/2026)
 - TV : la page ne tremble plus quand la carte sélectionnée s'agrandit.
 
