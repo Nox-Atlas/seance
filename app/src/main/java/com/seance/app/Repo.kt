@@ -119,7 +119,7 @@ object Repo {
                 }
                 // Le partage ne sert que des images déjà sur l'appareil.
                 val loader = coil3.SingletonImageLoader.get(app)
-                for (url in shared().flatMap { listOf(it.icon, it.about.backdrop) }.filter { it.startsWith("http") }.distinct()) {
+                for (url in (shared() + sharedFavourites()).flatMap { listOf(it.icon, it.about.backdrop) }.filter { it.startsWith("http") }.distinct()) {
                     if (loader.diskCache?.openSnapshot(url)?.use { true } == true) continue
                     runCatching { loader.execute(coil3.request.ImageRequest.Builder(app).data(url).size(1280, 720).memoryCachePolicy(coil3.request.CachePolicy.DISABLED).build()) }
                     changed = true
@@ -517,7 +517,7 @@ object Repo {
     suspend fun seenEntries(): List<Share.Seen> { val at = seenAt(); return seenChannels().map { Share.Seen(it, at[it.id] ?: 0) } }
     /** Vrai une seule fois par appareil. */
     fun askLanguages(): Boolean = !prefs.getBoolean("langues", false).also { prefs.edit().putBoolean("langues", true).apply() }
-    suspend fun toggleFav(i: Item): Boolean = io { val on = !isFav(i.kind, i.id); setFav(i.kind, i.id, on); on }.also { userRev.update { it + 1 } }
+    suspend fun toggleFav(i: Item): Boolean = io { val on = !isFav(i.kind, i.id); setFav(i.kind, i.id, on); on }.also { userRev.update { it + 1 }; if (i.kind == LIVE) { tellShared(); enrich() } }
 
     fun saveProgress(p: Play, pos: Long, dur: Long, tell: Boolean = true) {
         if (dur <= 0) return
@@ -537,6 +537,14 @@ object Repo {
         val at = seenAt()
         return Share.entries(db.resumes(false) + db.resumes(true), seenIds().mapNotNull { id -> db.get(LIVE, id)?.let { Share.Seen(it, at[id] ?: 0) } }, salt(), ::about)
     }
+
+    fun sharedFavourites(): List<Share.Entry> {
+        if (!ready.await(5, TimeUnit.SECONDS) || account.value == null) return emptyList()
+        val at = seenAt()
+        return Share.favourites(db.favs(LIVE).map { Share.Seen(it, at[it.id] ?: 0) }, salt())
+    }
+    /** Une carte montrée par le lanceur, reprise ou favorite. */
+    fun sharedEntry(key: String): Share.Entry? = Share.find(shared(), key) ?: Share.find(sharedFavourites(), key)
 
     fun plays(i: Item, info: Info): List<Play> =
         if (i.kind == MOVIE) listOf(Play(MOVIE, i.id, i.name, info.year.ifEmpty { i.year }, i.icon, i.ext, i.url))

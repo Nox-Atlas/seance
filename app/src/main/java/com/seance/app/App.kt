@@ -108,7 +108,7 @@ class Nav {
     suspend fun resume(asked: String) {
         if (asked == "direct") { tab(Tab.Live); return }
         val page = asked.startsWith("fiche:")
-        val e = Repo.io { Share.find(Repo.shared(), asked.removePrefix("fiche:")) }
+        val e = Repo.io { Repo.sharedEntry(asked.removePrefix("fiche:")) }
         val r = e?.resume
         val item = if (page && r != null && r.play.kind != ADDON) Repo.io { if (r.play.kind == EPISODE) get(SERIES, r.play.series) else get(MOVIE, r.play.id) } else null
         val s = when {

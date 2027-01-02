@@ -57,6 +57,11 @@ object Share {
         } + seen.map { s -> Entry(key(salt, LIVE, s.item.id), "direct", clean(s.item.name), "", 0, 0, s.at, s.item.icon, channel = s.item) })
             .sortedByDescending { it.at }.groupBy { it.genre }.values.flatMap { it.take(MAX) }.sortedByDescending { it.at }
 
+    /** Chaînes favorites, servies à part : un lanceur qui ne lit que les reprises ne les voit pas. */
+    const val FAVOURITES = 50
+    fun favourites(channels: List<Seen>, salt: String): List<Entry> =
+        channels.take(FAVOURITES).map { s -> Entry(key(salt, LIVE, s.item.id), "direct", clean(s.item.name), "", 0, 0, s.at, s.item.icon, channel = s.item) }
+
     fun find(l: List<Entry>, key: String?): Entry? = if (key == null || !KEY.matches(key)) null else l.firstOrNull { it.key == key }
 
     fun guard(match: Int) { if (match != PackageManager.SIGNATURE_MATCH) throw SecurityException("Réservé aux applications signées avec la clé de Séance") }
@@ -76,9 +81,9 @@ class ShareProvider : ContentProvider() {
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor {
         guard()
-        require(uri.path == "/liste") { "Adresse inconnue" }
+        val rows = when (uri.path) { "/liste" -> Repo.shared(); "/favoris" -> Repo.sharedFavourites(); else -> throw IllegalArgumentException("Adresse inconnue") }
         val c = MatrixCursor(Share.COLUMNS)
-        Repo.shared().forEach { c.addRow(it.row()) }
+        rows.forEach { c.addRow(it.row()) }
         c.setNotificationUri(context!!.contentResolver, Repo.SHARED)
         return c
     }
@@ -88,14 +93,14 @@ class ShareProvider : ContentProvider() {
         guard()
         if (mode != "r") throw SecurityException("Lecture seule")
         val s = uri.pathSegments
-        val e = if (s.size == 2) Share.find(Repo.shared(), s[1]) else null
+        val e = if (s.size == 2) Repo.sharedEntry(s[1]) else null
         val icon = when (s.getOrNull(0)) { "image" -> e?.icon; "fond" -> e?.about?.backdrop; else -> null }.orEmpty()
         if (icon.isEmpty()) throw FileNotFoundException("Image absente")
         val shot = runCatching { SingletonImageLoader.get(context!!).diskCache?.openSnapshot(icon) }.getOrNull() ?: throw FileNotFoundException("Image absente")
         return shot.use { ParcelFileDescriptor.open(it.data.toFile(), ParcelFileDescriptor.MODE_READ_ONLY) }
     }
 
-    override fun getType(uri: Uri) = if (uri.path == "/liste") "vnd.android.cursor.dir/vnd.${Share.AUTHORITY}" else "image/*"
+    override fun getType(uri: Uri) = if (uri.path == "/liste" || uri.path == "/favoris") "vnd.android.cursor.dir/vnd.${Share.AUTHORITY}" else "image/*"
     override fun insert(uri: Uri, values: ContentValues?): Uri? { guard(); throw UnsupportedOperationException("Lecture seule") }
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?): Int { guard(); throw UnsupportedOperationException("Lecture seule") }
     override fun delete(uri: Uri, selection: String?, args: Array<out String>?): Int { guard(); throw UnsupportedOperationException("Lecture seule") }

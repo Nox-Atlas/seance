@@ -40,6 +40,13 @@ class ShareTest {
         assertEquals("$SERIES:99", Share.aboutKey(episode.play))
         assertNull(Share.aboutKey(addon.play))
     }
+    @Test fun chainesFavorites() {
+        val l = Share.favourites(seen + List(60) { Share.Seen(Item(LIVE, "f$it", "C$it"), 0) }, "sel")
+        assertEquals(Share.FAVOURITES, l.size)
+        assertTrue(l.all { it.genre == "direct" })
+        assertEquals(list().first { it.title == "TF1" }.key, l[0].key)
+        assertFalse(l.joinToString { it.row().joinToString("|") }.contains("s3cret"))
+    }
     @Test fun appelantRefuse() {
         Share.guard(PackageManager.SIGNATURE_MATCH)
         for (m in listOf(PackageManager.SIGNATURE_NO_MATCH, PackageManager.SIGNATURE_NEITHER_SIGNED, PackageManager.SIGNATURE_FIRST_NOT_SIGNED, PackageManager.SIGNATURE_SECOND_NOT_SIGNED, PackageManager.SIGNATURE_UNKNOWN_PACKAGE))
