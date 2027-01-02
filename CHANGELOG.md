@@ -2,6 +2,9 @@
 
 [Français](CHANGELOG.fr.md)
 
+## 0.10.1 (2027-01-02)
+- Fixed: the app closed when "See all" appeared at the end of Resume.
+
 ## 0.10.0 (2027-01-02)
 - Resume is shorter: 8 cards, then "See all". A title watched to 90% counts as finished.
 - TV launcher: synopsis and wide image for titles in progress, favourite channels, and direct access to a title page or live TV.

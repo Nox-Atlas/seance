@@ -1,0 +1,1 @@
+Corrigé : fermeture de l'application à l'affichage de « Tout voir ».
