@@ -96,6 +96,39 @@ object Repo {
         ready.countDown()
     }
 
+    /** Résumés et grandes images des titres à reprendre, gardés pour le lanceur TV. */
+    private val pages by lazy { app.getSharedPreferences("fiches", Context.MODE_PRIVATE) }
+    private val enriching = kotlinx.coroutines.sync.Mutex()
+    private fun about(p: Play): Share.About {
+        val j = Share.aboutKey(p)?.let { pages.getString(it, null) }?.let { runCatching { org.json.JSONObject(it) }.getOrNull() } ?: return Share.About()
+        return Share.About(j.optString("p"), j.optString("b"))
+    }
+    /** Complète ce que la liste partagée montre, app ouverte : la lecture par le lanceur, elle, reste locale. */
+    fun enrich() {
+        scope.launch(Dispatchers.IO) {
+            enriching.withLock {
+                var changed = false
+                val list = shared()
+                for (p in list.mapNotNull { it.resume?.play }) {
+                    val k = Share.aboutKey(p) ?: continue
+                    if (pages.contains(k)) continue
+                    val item = db.get(k.substringBefore(':').toInt(), k.substringAfter(':')) ?: continue
+                    val i = runCatching { info(item) }.getOrNull() ?: continue
+                    pages.edit().putString(k, org.json.JSONObject().put("p", i.plot).put("b", i.backdrop).toString()).apply()
+                    changed = true
+                }
+                // Le partage ne sert que des images déjà sur l'appareil.
+                val loader = coil3.SingletonImageLoader.get(app)
+                for (url in shared().flatMap { listOf(it.icon, it.about.backdrop) }.filter { it.startsWith("http") }.distinct()) {
+                    if (loader.diskCache?.openSnapshot(url)?.use { true } == true) continue
+                    runCatching { loader.execute(coil3.request.ImageRequest.Builder(app).data(url).size(1280, 720).memoryCachePolicy(coil3.request.CachePolicy.DISABLED).build()) }
+                    changed = true
+                }
+                if (changed) tellShared()
+            }
+        }
+    }
+
     fun secret(k: String): String? = vault.get(k)
     fun secret(k: String, v: String?) = vault.put(k, v)
     /** Prévient les écrans que listes ou reprises ont changé. */
@@ -206,7 +239,7 @@ object Repo {
             val old = account.value
             if (old != null) replace(old, a, System.currentTimeMillis())
             else {
-                db.wipe(); infos.evictAll(); epgs.evictAll(); prefs.edit().remove("guide2").apply()
+                db.wipe(); pages.edit().clear().apply(); infos.evictAll(); epgs.evictAll(); prefs.edit().remove("guide2").apply()
                 vault.save(a)
                 stamp("a_at")
                 account.value = a
@@ -259,6 +292,7 @@ object Repo {
                 prefs.edit().putString("refav", names).remove("live_cats").remove("seen").remove("seen_at").apply()
             }
             db.switchAccount(same)
+            if (!same) pages.edit().clear().apply()
             infos.evictAll(); epgs.evictAll(); prefs.edit().remove("guide2").remove("sync").apply()
             vault.save(a)
             stamp("a_at", at)
@@ -283,7 +317,7 @@ object Repo {
         job?.cancel()
         account.value = null
         Cloud.disconnect(); Addons.forget(); Addons.list.value = null
-        scope.launch(Dispatchers.IO) { syncLock.withLock { vault.save(null); prefs.edit().clear().apply(); db.wipe(); infos.evictAll(); epgs.evictAll(); tellShared() } }
+        scope.launch(Dispatchers.IO) { syncLock.withLock { vault.save(null); prefs.edit().clear().apply(); pages.edit().clear().apply(); db.wipe(); infos.evictAll(); epgs.evictAll(); tellShared() } }
     }
 
     // --- Catalogue
@@ -487,7 +521,7 @@ object Repo {
 
     fun saveProgress(p: Play, pos: Long, dur: Long, tell: Boolean = true) {
         if (dur <= 0) return
-        scope.launch { io { saveProgress(p, pos, dur) }; userRev.update { it + 1 }; if (tell) tellShared() }
+        scope.launch { io { saveProgress(p, pos, dur) }; userRev.update { it + 1 }; if (tell) { tellShared(); enrich() } }
     }
 
     // --- Partage avec le lanceur TV
@@ -501,7 +535,7 @@ object Repo {
     fun shared(): List<Share.Entry> {
         if (!ready.await(5, TimeUnit.SECONDS) || account.value == null) return emptyList()
         val at = seenAt()
-        return Share.entries(db.resumes(false) + db.resumes(true), seenIds().mapNotNull { id -> db.get(LIVE, id)?.let { Share.Seen(it, at[id] ?: 0) } }, salt())
+        return Share.entries(db.resumes(false) + db.resumes(true), seenIds().mapNotNull { id -> db.get(LIVE, id)?.let { Share.Seen(it, at[id] ?: 0) } }, salt(), ::about)
     }
 
     fun plays(i: Item, info: Info): List<Play> =

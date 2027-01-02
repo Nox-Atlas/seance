@@ -105,11 +105,15 @@ class Nav {
         if (t != Tab.Home) stack += Entry(Screen.Root(t, channel), ++n)
     }
     /** Ouvre une reprise du lanceur au-dessus de l'accueil ; clé inconnue : l'accueil. */
-    suspend fun resume(key: String) {
-        val e = Repo.io { Share.find(Repo.shared(), key) }
+    suspend fun resume(asked: String) {
+        if (asked == "direct") { tab(Tab.Live); return }
+        val page = asked.startsWith("fiche:")
+        val e = Repo.io { Share.find(Repo.shared(), asked.removePrefix("fiche:")) }
         val r = e?.resume
+        val item = if (page && r != null && r.play.kind != ADDON) Repo.io { if (r.play.kind == EPISODE) get(SERIES, r.play.series) else get(MOVIE, r.play.id) } else null
         val s = when {
             r == null -> null
+            item != null -> Screen.Detail(item)
             r.play.kind == ADDON -> Screen.StreamDetail(Addons.of(r))
             // La liste des épisodes peut tarder : passé ce délai, l'épisode part seul.
             else -> Repo.scope.async { resumeScreen(r) }.let { withTimeoutOrNull(6000) { it.await() } } ?: Screen.Watch(listOf(r.play), 0)
@@ -141,7 +145,7 @@ class MainActivity : ComponentActivity() {
     private var asked by mutableStateOf<String?>(null)
     private fun ask(i: Intent?) { Share.asked(i)?.let { if (Repo.account.value != null) asked = it } }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); ask(intent) }
-    override fun onStart() { super.onStart(); Repo.syncIfOld(); Repo.warmGuide(); Cloud.start() }
+    override fun onStart() { super.onStart(); Repo.enrich(); Repo.syncIfOld(); Repo.warmGuide(); Cloud.start() }
     override fun onStop() { super.onStop(); Cloud.stop() }
     override fun onResume() {
         super.onResume()

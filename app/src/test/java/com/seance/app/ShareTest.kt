@@ -17,7 +17,7 @@ class ShareTest {
         assertEquals(listOf("episode", "direct", "streaming", "film", "direct"), list().map { it.genre })
         val e = list()[0].row()
         assertEquals(Share.COLUMNS.size, e.size)
-        assertEquals(listOf("episode", "Série", "S2 É4", 70_000L, 3_000_000L, 500L, ""), e.drop(1))
+        assertEquals(listOf("episode", "Série", "S2 É4", 70_000L, 3_000_000L, 500L, "", "", ""), e.drop(1))
         assertEquals("", list()[3].sub)
         assertEquals(0L, list()[1].dur)
         val many = Share.entries(List(30) { film.copy(play = film.play.copy(id = "$it")) } + episode, seen, "sel")
@@ -28,6 +28,17 @@ class ShareTest {
         val out = list().joinToString("\n") { it.row().joinToString("|") }
         for (s in listOf("http", "srv.tv", "paul", "s3cret", "CLEPRIVEE", "addon.tv", "kitsu", "4711", "8822", "5533", "5544", ".mkv", "logo")) assertFalse(s, s in out)
         list().forEach { assertTrue(it.image.isEmpty() || it.image == "content://com.seance.app.reprises/image/${it.key}") }
+    }
+    @Test fun resumeEtGrandeImageSansAdresse() {
+        val l = Share.entries(listOf(film, episode, addon), emptyList(), "sel") { p -> if (p.kind == EPISODE) Share.About("Un monde ravagé.", secrets[2]) else Share.About("Voir ${secrets[0]}", "") }
+        val e = l.first { it.genre == "episode" }.row()
+        assertEquals("Un monde ravagé.", e[8])
+        assertEquals("content://com.seance.app.reprises/fond/${e[0]}", e[9])
+        val f = l.first { it.genre == "film" }.row()
+        assertEquals("", f[8]); assertEquals("", f[9])
+        assertFalse(l.joinToString { it.row().joinToString("|") }.contains("s3cret"))
+        assertEquals("$SERIES:99", Share.aboutKey(episode.play))
+        assertNull(Share.aboutKey(addon.play))
     }
     @Test fun appelantRefuse() {
         Share.guard(PackageManager.SIGNATURE_MATCH)
