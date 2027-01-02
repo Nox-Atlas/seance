@@ -20,7 +20,9 @@ class ShareTest {
         assertEquals(listOf("episode", "Série", "S2 É4", 70_000L, 3_000_000L, 500L, ""), e.drop(1))
         assertEquals("", list()[3].sub)
         assertEquals(0L, list()[1].dur)
-        assertEquals(Share.MAX, Share.entries(List(30) { film.copy(play = film.play.copy(id = "$it")) }, seen, "sel").size)
+        val many = Share.entries(List(30) { film.copy(play = film.play.copy(id = "$it")) } + episode, seen, "sel")
+        assertEquals(Share.MAX, many.count { it.genre == "film" })
+        assertEquals(1, many.count { it.genre == "episode" })
     }
     @Test fun aucuneAdresseNiIdentifiant() {
         val out = list().joinToString("\n") { it.row().joinToString("|") }

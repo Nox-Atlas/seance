@@ -74,6 +74,8 @@ sealed interface Screen {
     data class Sources(val list: List<Play>, val index: Int) : Screen
     data class CatalogGrid(val addon: Addon, val cat: Catalog) : Screen
     data class Search(val kind: Int) : Screen
+    /** Toutes les reprises : [kind] limite aux films ou aux épisodes, null pour celles de l'accueil. */
+    data class Resumes(val kind: Int?) : Screen
     data object AddonSearch : Screen
     data object Addons : Screen
     data object CloudSync : Screen
@@ -200,6 +202,7 @@ private fun Root(light: Boolean, asked: String?, done: () -> Unit, immersive: (B
                     is Screen.Sources -> SourcesScreen(s.list, s.index)
                     is Screen.CatalogGrid -> CatalogScreen(s.addon, s.cat)
                     is Screen.Search -> SearchScreen(s.kind, true)
+                    is Screen.Resumes -> ResumesScreen(s.kind)
                     is Screen.AddonSearch -> AddonSearchScreen()
                     is Screen.Addons -> AddonsScreen()
                     is Screen.CloudSync -> CloudScreen()

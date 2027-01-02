@@ -29,6 +29,11 @@ private const val CHANNELS = 6
 fun again(resumes: List<Resume>, seen: List<Share.Seen>, max: Int = 20): List<Again> =
     (resumes.map { Again(it.at, resume = it) } + seen.take(CHANNELS).map { Again(it.at, channel = it.item) }).sortedByDescending { it.at }.take(max)
 
+private const val SHORT = 8
+private const val SHORT_CHANNELS = 2
+/** Les cartes montrées dans la rangée ; le reste est derrière « Tout voir ». */
+fun short(l: List<Again>): List<Again> { var channels = 0; return l.filter { it.channel == null || channels++ < SHORT_CHANNELS }.take(SHORT) }
+
 /** Une rangée déjà affichée ne bouge plus : les nouvelles notes ne font qu'ajouter des titres au bout, jusqu'à [max]. */
 fun <T> settle(old: List<T>, new: List<T>, max: Int): List<T> = if (old.size >= max) old else (old + new).distinct().take(max)
 

@@ -29,6 +29,15 @@ class NavigationTest {
         assertEquals(6, l.size)
     }
 
+    @Test fun la_rangee_reprendre_montre_huit_cartes_dont_deux_directs_au_plus() {
+        val l = again((1..10).map { resume("f$it", 100L - 2 * it) }, (1..5).map { seen("c$it", 101L - it) })
+        val s = short(l)
+        assertEquals(8, s.size)
+        assertEquals(listOf("c1", "c2"), s.mapNotNull { it.channel?.id })
+        assertEquals((1..6).map { "f$it" }, s.mapNotNull { it.resume?.play?.id })
+        assertEquals(3, short(l.take(3)).size)
+    }
+
     @Test fun ce_soir_stable_dans_la_journee_sans_les_deja_montres() {
         val rated = (1..40).toList()
         val a = tonight(rated, setOf(1, 2, 3), 7, 10)

@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.platform.LocalDensity
@@ -165,7 +169,10 @@ fun HomeScreen() {
         // La carte ciblée a pu disparaître : la sélection remonte en haut.
         val k = entry.pending ?: entry.last ?: return@LaunchedEffect
         val n = k.substringAfter(':').toIntOrNull() ?: return@LaunchedEffect
-        val left = when (val shelf = k.substringBefore(':')) { "r" -> d.resumes.size; "mine", "lf" -> d.shelves.firstOrNull { it.id == shelf }?.items?.size ?: 0; else -> return@LaunchedEffect }
+        val head = if (d.resumes.isNotEmpty()) "r:0" else d.shelves.firstOrNull()?.let { "${it.id}:0" }
+        // La carte « Tout voir » disparaît quand tout tient de nouveau dans la rangée.
+        if (tv && k == "r:all" && d.resumes.size == short(d.resumes).size && head != null) { state.scrollToItem(0); entry.pending = head }
+        val left = when (val shelf = k.substringBefore(':')) { "r" -> short(d.resumes).size; "mine", "lf" -> d.shelves.firstOrNull { it.id == shelf }?.items?.size ?: 0; else -> return@LaunchedEffect }
         val first = if (d.resumes.isNotEmpty()) "r:0" else d.shelves.firstOrNull()?.let { "${it.id}:0" }
         if (tv && n >= left && first != null) { state.scrollToItem(0); entry.pending = first }
     }
@@ -185,11 +192,11 @@ fun HomeScreen() {
     asked?.let { a ->
         DropDialog(a.resume?.play?.title ?: a.channel!!.name, { asked = null }) {
             asked = null
-            val k = d.resumes.indexOfFirst { it.id == a.id }
+            val k = short(d.resumes).indexOfFirst { it.id == a.id }
             scope.launch {
                 if (a.resume != null) Repo.drop(a.resume.play) else Repo.unseen(a.channel!!.id)
                 d.resumes = d.resumes.filterNot { it.id == a.id }
-                entry.pending = if (d.resumes.isNotEmpty()) "r:${k.coerceIn(0, d.resumes.lastIndex)}" else d.shelves.firstOrNull()?.let { "${it.id}:0" }
+                entry.pending = if (d.resumes.isNotEmpty()) "r:${k.coerceIn(0, short(d.resumes).lastIndex)}" else d.shelves.firstOrNull()?.let { "${it.id}:0" }
             }
         }
     }
@@ -199,14 +206,16 @@ fun HomeScreen() {
             if (d.resumes.isNotEmpty()) item("resume", "resume") {
                 Column {
                     ShelfTitle(tr(R.string.resume))
+                    val shown = short(d.resumes)
                     ShelfRow(14.dp, d.resumes.firstOrNull()?.id) {
-                        itemsIndexed(d.resumes, { _, a -> a.id }) { k, a ->
+                        itemsIndexed(shown, { _, a -> a.id }) { k, a ->
                             val w = if (tv) 170.dp else 250.dp
                             val long = { asked = a }
                             val r = a.resume
                             if (r != null) ResumeCard(r, "r:$k", w, { d.aim(scope) { heroOf(r) } }, long) { scope.launch { nav.push(resumeScreen(r)) } }
                             else ChannelCard(a.channel!!, "r:$k", w, long) { nav.open(a.channel) }
                         }
+                        if (d.resumes.size > shown.size) item("all") { MoreCard(d.resumes.size, "r:all", if (tv) 170.dp else 250.dp) { nav.push(Screen.Resumes(null)) } }
                     }
                 }
             }
@@ -308,6 +317,54 @@ fun ChannelCard(i: Item, key: String, w: Dp, onLong: () -> Unit, onClick: () -> 
         Art(i.icon, i.name, Modifier.fillMaxWidth().aspectRatio(16f / 9f).press(key, onLong = onLong, onClick = onClick), androidx.compose.ui.layout.ContentScale.Fit)
         T(i.name, if (tv) 13.sp else 16.sp, weight = FontWeight.SemiBold, lines = 1, modifier = Modifier.padding(top = 8.dp))
         T(tr(R.string.live), if (tv) 12.sp else 14.sp, Sub, lines = 1)
+    }
+}
+
+@Composable
+fun MoreCard(count: Int, key: String, w: Dp, onClick: () -> Unit) {
+    Box(Modifier.width(w).aspectRatio(16f / 9f).press(key, onClick = onClick).background(Surf), Alignment.Center) {
+        T(tr(R.string.see_all_n, count), if (LocalTv.current) 14.sp else 17.sp, weight = FontWeight.SemiBold)
+    }
+}
+
+/** La liste complète derrière « Tout voir », avec le même appui long pour abandonner. */
+@Composable
+fun ResumesScreen(kind: Int?) {
+    val nav = LocalNav.current
+    val tv = LocalTv.current
+    val entry = LocalEntry.current
+    val user by Repo.userRev.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var list by kept("again") { mutableStateOf<List<Again>?>(null) }
+    var asked by remember { mutableStateOf<Again?>(null) }
+    LaunchedEffect(user) {
+        list = if (kind == null) again(Repo.io { resumes() }, Repo.seenEntries())
+            else Repo.io { resumes() }.filter { it.play.kind == kind }.map { Again(it.at, resume = it) }
+    }
+    val l = list ?: return
+    if (l.isEmpty()) { LaunchedEffect(Unit) { nav.pop() }; return }
+    if (tv) LaunchedEffect(Unit) { entry.default("ra:0") }
+    asked?.let { a ->
+        DropDialog(a.resume?.play?.title ?: a.channel!!.name, { asked = null }) {
+            asked = null
+            val k = l.indexOfFirst { it.id == a.id }
+            scope.launch {
+                if (a.resume != null) Repo.drop(a.resume.play) else Repo.unseen(a.channel!!.id)
+                val left = l.filterNot { it.id == a.id }
+                list = left
+                if (left.isNotEmpty()) entry.pending = "ra:${k.coerceIn(0, left.lastIndex)}"
+            }
+        }
+    }
+    val w = if (tv) 170.dp else 220.dp
+    val gap = Arrangement.spacedBy(if (tv) 14.dp else 16.dp)
+    LazyVerticalGrid(GridCells.Adaptive(w), Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(side(), 24.dp, side(), 40.dp), horizontalArrangement = gap, verticalArrangement = gap) {
+        item(span = { GridItemSpan(maxLineSpan) }) { T(tr(R.string.resume), if (tv) 20.sp else 26.sp, weight = FontWeight.Bold) }
+        itemsIndexed(l, { _, a -> a.id }) { k, a ->
+            val r = a.resume
+            if (r != null) ResumeCard(r, "ra:$k", w, {}, { asked = a }) { scope.launch { nav.push(resumeScreen(r)) } }
+            else ChannelCard(a.channel!!, "ra:$k", w, { asked = a }) { nav.open(a.channel) }
+        }
     }
 }
 

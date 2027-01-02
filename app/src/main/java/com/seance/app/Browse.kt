@@ -111,6 +111,7 @@ fun BrowseScreen(kind: Int) {
         val best = settle(if (d.rowsRev == rev) d.rows?.best.orEmpty() else emptyList(), Ratings.best(pool, 24), 24)
         d.rowsRev = rev
         d.rows = Rows(again, favs, latest, best)
+        if (tv && (entry.pending ?: entry.last) == "br:all" && again.size <= 8) entry.pending = if (again.isNotEmpty()) "br:0" else "c:all"
         Ratings.fill(pool)
     }
     val p = d.pager ?: return
@@ -127,7 +128,7 @@ fun BrowseScreen(kind: Int) {
                 val k = rows.again.indexOf(r)
                 val left = rows.again - r
                 d.rows = Rows(left, rows.favs, rows.latest, rows.best)
-                entry.pending = if (left.isNotEmpty()) "br:${k.coerceIn(0, left.lastIndex)}" else "c:all"
+                entry.pending = if (left.isNotEmpty()) "br:${k.coerceIn(0, minOf(left.size, 8) - 1)}" else "c:all"
             }
         }
     }
@@ -163,7 +164,9 @@ fun BrowseScreen(kind: Int) {
                 val rows = d.rows
                 if (home && rows != null) {
                     if (rows.again.isNotEmpty()) row("again", R.string.resume) {
-                        itemsIndexed(rows.again, { _, r -> r.play.id }) { k, r -> ResumeCard(r, "br:$k", if (tv) 170.dp else 250.dp, {}, { asked = r }) { scope.launch { nav.push(resumeScreen(r)) } } }
+                        val shown = rows.again.take(8)
+                        itemsIndexed(shown, { _, r -> r.play.id }) { k, r -> ResumeCard(r, "br:$k", if (tv) 170.dp else 250.dp, {}, { asked = r }) { scope.launch { nav.push(resumeScreen(r)) } } }
+                        if (rows.again.size > shown.size) item("all") { MoreCard(rows.again.size, "br:all", if (tv) 170.dp else 250.dp) { nav.push(Screen.Resumes(if (kind == MOVIE) MOVIE else EPISODE)) } }
                     }
                     listOf(Triple("favs", R.string.my_list, rows.favs), Triple("new", if (kind == MOVIE) R.string.recent_movies else R.string.recent_series, rows.latest),
                         Triple("best", if (kind == MOVIE) R.string.top_movies else R.string.top_series, rows.best)).forEach { (tag, title, l) ->

@@ -236,7 +236,9 @@ class Db(c: Context, private val changed: (String) -> Unit = {}) : SQLiteOpenHel
     /** À reprendre : ni à peine commencé ni terminé, une seule entrée par série. */
     fun resumes(addon: Boolean = false) = all("SELECT $pc FROM progress WHERE kind${if (addon) "=" else "<>"}$ADDON ORDER BY at DESC LIMIT 200", f = ::resume)
         .distinctBy { if (it.play.kind != MOVIE) "s" + it.play.series else "m" + it.play.id }
-        .filter { it.dur > 0 && it.pos > 30_000 && it.pos < it.dur * 95 / 100 }.take(20)
+        .filter { it.dur > 0 && it.pos > 30_000 && it.pos < it.dur * 90 / 100 }
+        // 20 par genre : des films récents ne font pas disparaître les séries.
+        .groupBy { it.play.kind }.values.flatMap { it.take(20) }.sortedByDescending { it.at }
 
     /** Nouveaux identifiants : le catalogue est à recharger ; les choix liés aux numéros du fournisseur ne restent que chez le même serveur. */
     fun switchAccount(same: Boolean) {

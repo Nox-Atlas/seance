@@ -19,7 +19,8 @@ object Share {
     const val AUTHORITY = "com.seance.app.reprises"
     const val ACTION = "com.seance.app.REPRENDRE"
     const val EXTRA = "cle"
-    const val MAX = 20
+    /** Par genre : les chaînes ne chassent pas les films de la liste. */
+    const val MAX = 8
     val COLUMNS = arrayOf("cle", "genre", "titre", "sous_titre", "position", "duree", "vu", "image")
     private val KEY = Regex("[0-9a-f]{32}")
 
@@ -43,7 +44,7 @@ object Share {
             val genre = when (p.kind) { MOVIE -> "film"; EPISODE -> "episode"; else -> "streaming" }
             Entry(key(salt, p.kind, p.id), genre, clean(p.title), if (p.kind == MOVIE) "" else clean(p.label), r.pos, r.dur, r.at, p.icon, resume = r)
         } + seen.map { s -> Entry(key(salt, LIVE, s.item.id), "direct", clean(s.item.name), "", 0, 0, s.at, s.item.icon, channel = s.item) })
-            .sortedByDescending { it.at }.take(MAX)
+            .sortedByDescending { it.at }.groupBy { it.genre }.values.flatMap { it.take(MAX) }.sortedByDescending { it.at }
 
     fun find(l: List<Entry>, key: String?): Entry? = if (key == null || !KEY.matches(key)) null else l.firstOrNull { it.key == key }
 
