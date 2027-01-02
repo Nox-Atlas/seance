@@ -292,7 +292,7 @@
     <string name="every_movie">All movies</string>
     <string name="every_series">All series</string>
     <string name="soir_title">For tonight</string>
-    <string name="see_all_n">See all (%1$d)</string>
+    <string name="see_all_n">See all (%1$s)</string>
     <string name="drop_title">Drop “%1$s”?</string>
     <string name="drop_text">It leaves Resume. You can still find it in the catalogue.</string>
     <string name="drop_yes">Drop</string>

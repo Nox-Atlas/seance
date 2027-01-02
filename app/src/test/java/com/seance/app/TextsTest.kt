@@ -26,6 +26,14 @@ class TextsTest {
             m.forEach { (k, v) -> assertTrue("$dir/$k vide", v.isNotBlank()); assertEquals("$dir/$k", marks.findAll(en.getValue(k)).map { it.value }.toSet(), marks.findAll(v).map { it.value }.toSet()) }
         }
     }
+    /** [tr] insère chaque valeur comme du texte : un « %d » ferme l'application à l'affichage. */
+    @Test fun valeursInsereesCommeTexte() = all.forEach { (dir, m) ->
+        m.forEach { (k, v) -> assertFalse("$dir/$k", Regex("%(\\d\\\$)?[dfx]").containsMatchIn(v)) }
+    }
+    @Test fun toutVoirAvecUnNombre() {
+        listOf("values" to Locale.UK, "values-fr" to Locale.FRANCE, "values-ar" to Locale.forLanguageTag("ar-EG"))
+            .forEach { (dir, l) -> TestTexts.use(dir, l); assertTrue(dir, "12" in tr(R.string.see_all_n, 12)) }
+    }
     @Test fun arabeEcritEnArabe() = all.getValue("values-ar").forEach { (k, v) -> if (k !in setOf("titled", "pair")) assertTrue(k, v.any { it in '\u0600'..'\u06FF' }) }
     @Test fun episodeTraduitSansChangerLaDonnee() {
         val p = Play(EPISODE, "1", "T", "S2 É10")

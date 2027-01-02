@@ -292,7 +292,7 @@
     <string name="every_movie">Tous les films</string>
     <string name="every_series">Toutes les séries</string>
     <string name="soir_title">Pour ce soir</string>
-    <string name="see_all_n">Tout voir (%1$d)</string>
+    <string name="see_all_n">Tout voir (%1$s)</string>
     <string name="drop_title">Abandonner « %1$s » ?</string>
     <string name="drop_text">Le titre quitte « Reprendre ». Il reste dans le catalogue.</string>
     <string name="drop_yes">Abandonner</string>

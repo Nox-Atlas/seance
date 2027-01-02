@@ -292,7 +292,7 @@
     <string name="every_movie">كل الأفلام</string>
     <string name="every_series">كل المسلسلات</string>
     <string name="soir_title">لهذه الليلة</string>
-    <string name="see_all_n">عرض الكل (%1$d)</string>
+    <string name="see_all_n">عرض الكل (%1$s)</string>
     <string name="drop_title">التخلي عن «%1$s»؟</string>
     <string name="drop_text">سيُزال من «المتابعة» ويبقى في الكتالوج.</string>
     <string name="drop_yes">تخلَّ عنه</string>
